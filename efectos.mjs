@@ -1,8 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {abrirChrome,codificar,ff,fotogramas,leer,pistas,raiz} from './motor.mjs'
-import {recortador} from './recorte.mjs'
+import {abrirChrome,Aviso,codificar,explicar,fotograma,fotogramas,leer,raiz,sondear} from './motor.mjs'
 
 export const alias={
   cristal:'glass-widgets',lista:'todo','linea-tiempo':'timeline',titulares:'match-cut',
@@ -11,6 +10,8 @@ export const alias={
   cifras:'over-the-shoulder',orbita:'orbit',seguir:'follow'
 }
 export const conRecorte=['foco','detras','cifras','orbita']
+// Separar la silueta cuesta mucho: sin duración pedida, como mucho un minuto.
+export const TOPE=60
 
 async function preparar(browser,dir,p,W,H,total,clip) {
   const page=await browser.newPage()
@@ -30,8 +31,7 @@ async function preparar(browser,dir,p,W,H,total,clip) {
   const fotos=[]
   if(p.fotos) for(let j=0;j<6;j++){
     const t=Math.min(total-1/p.fps,p.entrada+j*p.duracion/6)
-    fotos.push(ff('-ss',String(Math.max(0,t)),'-i',clip,'-frames:v','1','-vf','scale=320:-2',
-      '-f','image2pipe','-c:v','mjpeg','pipe:1').toString('base64'))
+    fotos.push(fotograma(clip,t,320).toString('base64'))
   }
   await page.evaluate(async fotos=>{
     await Promise.all([document.fonts.load('900 80px Any'),document.fonts.load('700 50px Inter')])
@@ -47,58 +47,71 @@ async function preparar(browser,dir,p,W,H,total,clip) {
 
 export async function render(nombre,entrada,params={}) {
   const key=Object.keys(alias).find(k=>nombre===k || alias[k]===nombre)
-  if(!key || !entrada) throw Error('Uso: node efectos.mjs <efecto> <vídeo> [ajustes.json]')
+  if(!key) throw new Aviso('Elige uno de estos efectos: '+Object.keys(alias).join(', ')+'.')
+  if(!entrada) throw new Aviso('Falta el vídeo: escribe node efectos.mjs '+key+' "ruta del vídeo".')
+  if(params.motor && !['auto','cpu','dml'].includes(params.motor)) throw new Aviso('En «motor» escribe auto, cpu o dml.')
   const dir='efectos/'+(key==='seguir'?key:alias[key])
   const clip=path.resolve(entrada), {name,dir:carpeta}=path.parse(clip)
-  const video=pistas(clip).find(s=>s.codec_type==='video')
-  if(!video) throw Error('No encuentro vídeo en el archivo.')
-  const tasa=video.avg_frame_rate==='0/0'?video.r_frame_rate:video.avg_frame_rate
-  const [num,den]=tasa.split('/').map(Number), fps=num/den
-  const total=Number(video.duration)||Number(video.nb_frames)/fps
-  if(!Number.isFinite(total*fps) || total<=0 || fps<=0) throw Error('No puedo determinar la duración o los fps.')
-  const giro=video.side_data_list?.find(s=>s.rotation)?.rotation || video.tags?.rotate || 0
-  const [W,H]=Math.abs(giro)%180===90?[video.height,video.width]:[video.width,video.height]
+  const info=sondear(clip)
+  const {tasa,fps,duracion:total,ancho:W,alto:H}=info
   const plantilla=JSON.parse(leer(dir+'/params.json'))
   const p={...plantilla,...params,fps,fotos:plantilla.fotos}
+  const recorta=conRecorte.includes(key)
   p.entrada=params.entrada??Math.min(plantilla.entrada,total*.42)
-  p.duracion=params.duracion??(total-p.entrada)
-  if(!Number.isFinite(p.entrada)||p.entrada<0||p.entrada>=total||
-     !Number.isFinite(p.duracion)||p.duracion<=0||p.entrada+p.duracion>total+1e-5)
-    throw Error('Elige un inicio y una duración dentro del vídeo, en segundos.')
-  if(!/^#[\da-f]{6}$/i.test(p.color)) throw Error('Usa un color #RRGGBB.')
+  if(!Number.isFinite(p.entrada)||p.entrada<0||p.entrada>=total)
+    throw new Aviso('El vídeo dura '+total.toFixed(1)+' s: elige un segundo de inicio anterior.')
+  const quedan=total-p.entrada
+  p.duracion=params.duracion??(recorta?Math.min(quedan,TOPE):quedan)
+  if(!Number.isFinite(p.duracion)||p.duracion<=0) throw new Aviso('La duración tiene que ser un número de segundos mayor que cero.')
+  p.duracion=Math.min(p.duracion,quedan)
+  if(!/^#[\da-f]{6}$/i.test(p.color)) throw new Aviso('Escribe el color como #RRGGBB, por ejemplo #FFC740.')
   for(const [k,v] of Object.entries(plantilla)){
     if(Array.isArray(v)&&(!Array.isArray(p[k])||p[k].length!==v.length))
-      throw Error('Se necesitan '+v.length+' valores en '+k+'.')
+      throw new Aviso('En «'+k+'» hacen falta exactamente '+v.length+' valores.')
   }
-  const base=path.join(carpeta,name+'-'+key)
-  let destino=base+'.mp4'
-  for(let n=2;fs.existsSync(destino);n++) destino=base+'-'+n+'.mp4'
-  const inicio=Date.now(), recorta=conRecorte.includes(key)
-  if(recorta) console.log('Voy a separar la silueta en '+Math.ceil(fps*p.duracion)+' fotogramas. Estimaré el tiempo al empezar.')
+  // Se escribe con otro nombre y solo se renombra al acabar: nunca queda un MP4 a medias.
+  const base=path.join(carpeta,name+'-'+key), parcial=base+'.sin-terminar-'+process.pid+'.mp4'
+  try { fs.closeSync(fs.openSync(parcial,'wx')); fs.rmSync(parcial) }
+  catch(e) { throw new Aviso('No puedo escribir en la carpeta del vídeo: copia el vídeo a Descargas y repite.',e.stack) }
+  if(recorta && params.duracion===undefined && quedan>TOPE)
+    console.log('El vídeo es largo: aplico el efecto '+TOPE+' s desde el segundo '+(+p.entrada.toFixed(2))+' y el resto queda igual. Para otro tramo, indica inicio y duración.')
+  const activosTotales=Math.ceil(fps*p.duracion)
+  const inicio=Date.now()
+  if(recorta) console.log('Voy a separar la silueta en '+activosTotales+' fotogramas. Estimaré el tiempo al empezar.')
   const browser=await abrirChrome()
-  let red
+  let red,destino
+  const interrumpido=()=>{ fs.rmSync(parcial,{force:true}); process.exit(130) }
+  process.once('SIGINT',interrumpido).once('SIGTERM',interrumpido)
   try {
     const page=await preparar(browser,dir,p,W,H,total,clip)
-    if(recorta) red=await recortador(p.motor)
+    if(recorta) red=await (await import('./recorte.mjs')).recortador(p.motor)
     async function* imagenes(){
       let i=0, activos=0, desde
-      for await(const jpg of fotogramas(clip)){
+      for await(const jpg of fotogramas(clip,info)){
         const t=i/fps, activo=t>=p.entrada && t<p.entrada+p.duracion
-        if(activo && !activos) desde=Date.now()
-        const congelado=key==='congelar' && activo && activos>0
-        const src=await page.evaluate((...args)=>cargar(...args),congelado?null:jpg,activo&&recorta)
+        // Fuera del tramo el fotograma va directo al codificador, sin pasar por Chrome.
+        if(!activo){ yield jpg; i++; continue }
+        if(!activos) desde=Date.now()
+        const congelado=key==='congelar' && activos>0
+        const src=await page.evaluate((...args)=>cargar(...args),congelado?null:jpg.toString('base64'),recorta)
         const alfa=src?await red.mascara(src):null
         yield await page.evaluate((...args)=>componer(...args),i,alfa)
         i++
-        if(activo && ++activos===8 && recorta){
-          const quedan=Math.round((Date.now()-desde)/8000*(total*fps-i))
-          console.log('Quedan unos '+quedan+' s de render según los primeros fotogramas.')
+        if(++activos===8 && recorta){
+          const falta=Math.round((Date.now()-desde)/8000*(activosTotales-activos))
+          console.log('Quedan unos '+falta+' s de render según los primeros fotogramas.')
         }
       }
-      if(!i || Math.abs(i-total*fps)>1.1) throw Error('La cantidad de fotogramas no cuadra con la duración.')
+      if(i<info.cuadros-Math.max(3,info.cuadros*.02))
+        throw new Aviso('El vídeo está incompleto o dañado: vuelve a copiarlo desde el móvil o expórtalo de nuevo.')
     }
-    await codificar(destino,tasa,imagenes(),clip)
+    await codificar(parcial,tasa,imagenes(),clip)
+    destino=base+'.mp4'
+    for(let n=2;fs.existsSync(destino);n++) destino=base+'-'+n+'.mp4'
+    fs.renameSync(parcial,destino)
   } finally {
+    process.off('SIGINT',interrumpido).off('SIGTERM',interrumpido)
+    fs.rmSync(parcial,{force:true})
     await red?.cerrar()
     await browser.close()
   }
@@ -106,8 +119,13 @@ export async function render(nombre,entrada,params={}) {
   return destino
 }
 
+function ajustes(archivo) {
+  try { return JSON.parse(leer(path.resolve(archivo))) }
+  catch(e) { throw new Aviso('No puedo leer los ajustes: revisa que el archivo exista y sea un JSON válido.',e.stack) }
+}
+
 if(process.argv[1]===fileURLToPath(import.meta.url)){
   const [nombre,clip,json]=process.argv.slice(2)
-  try { await render(nombre,clip,json?JSON.parse(leer(path.resolve(json))):{}) }
-  catch(e) { console.error(e.message); process.exitCode=1 }
+  try { await render(nombre,clip,json?ajustes(json):{}) }
+  catch(e) { console.error(explicar(e)); process.exitCode=1 }
 }
