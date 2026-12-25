@@ -1,0 +1,10 @@
+c.translate(0,55*(1-a))
+glass(120,325,840,374)
+txt(p.titulo,166,391,56,cream,610,'left')
+label(p.items.filter((_,i)=>u>.21+i*.28).length+' / 3',852,390,36,gold,110)
+p.items.forEach((s,i)=>{
+ const y=476+80*i,k=ease((u-.21-i*.28)*10)
+ box(168,y-25,50,50,25,k?mint:ink,cream)
+ if(k)txt('✓',193,y+3,40*k,ink,45,'center','Inter')
+ label(s,250,y,45,k?mint:cream,610,'left')
+})

@@ -1,0 +1,11 @@
+const x=W*cl(u*1.22)
+c.save();c.resetTransform();c.beginPath();c.rect(0,0,x,H);c.clip()
+c.filter='brightness('+p.brillo+') contrast('+p.contraste+') saturate('+p.saturacion+') sepia(18%)'
+c.drawImage(source,0,0)
+c.filter='none';c.globalAlpha*=.09;box(0,0,W,H,0,gold);c.restore()
+c.save();c.resetTransform()
+if(x<W)box(x,0,7*zoom,H,0,gold)
+c.restore()
+const j=+(x>=W/2)
+box(316,1275,448,110,55,j?gold:ink)
+label(p.items[j],540,1330,54,j?ink:cream,390)

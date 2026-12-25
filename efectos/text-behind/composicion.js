@@ -1,0 +1,5 @@
+c.translate(540,apaisado?648:521)
+const tam=(.79+.21*a+u*.035)*(1+lateral/750)
+c.scale(tam,tam)
+txt(p.palabra,0,38,355,amber(-176,310),973)
+cut()

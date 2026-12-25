@@ -1,0 +1,12 @@
+c.translate(0,40*(1-a))
+glass(113,1110,854,384)
+p.items.forEach((s,i)=>{
+ let y=1180+119*i,k=ease((u-.17-i*.29)*8)
+ if(i)box(164,y-60,742,2,1,'#ffffff40')
+ box(160,y-36,72,72,20,[gold,mint,'#ff977e'][i])
+ txt(['☀','♫','▶'][i],196,y,43,ink,55,'center','Inter')
+ label(s,265,y,50,cream,447,'left')
+ box(756,y-43,156,86,43,'#78747e')
+ c.save();c.globalAlpha*=k;box(756,y-43,156,86,43,'#32cd78');c.restore()
+ box(762+k*70,y-37,74,74,37,'white')
+})

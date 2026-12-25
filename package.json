@@ -1,0 +1,18 @@
+{
+  "name": "efectos",
+  "private": true,
+  "license": "MIT",
+  "engines": { "node": ">=22.19.0" },
+  "scripts": { "instalar": "node instalar.mjs", "test": "node pruebas/probar.mjs" },
+  "dependencies": {
+    "@ffmpeg-installer/ffmpeg": "1.1.0",
+    "@ffprobe-installer/ffprobe": "2.1.2",
+    "@fontsource-variable/anybody": "6.0.0",
+    "@fontsource/inter": "6.0.0",
+    "@puppeteer/browsers": "3.3.3",
+    "gsap": "3.15.1",
+    "hyperframes": "0.10.58",
+    "onnxruntime-node": "1.23.2",
+    "puppeteer-core": "25.10.0"
+  }
+}

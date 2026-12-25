@@ -1,0 +1,5 @@
+c.translate(540,1275);c.rotate(-.07*a);c.scale(.7+.3*a,.7+.3*a)
+box(-370,-127,740,254,32,amber(-127,254))
+txt(p.titulo,0,-24,133,ink,683)
+label(p.detalle,0,73,43,ink,677)
+box(-42,-274,30,87,9,gold);box(12,-274,30,87,9,gold)

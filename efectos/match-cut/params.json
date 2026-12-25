@@ -1,0 +1,18 @@
+{
+  "entrada": 0.125,
+  "color": "#FFBD54",
+  "palabra": "PAN",
+  "titulares": [
+    "La Luna huele a",
+    "Hoy llueve",
+    "Un gato inventa el",
+    "El futuro se llama"
+  ],
+  "secciones": [
+    "CIUDAD",
+    "COCINA",
+    "CULTURA",
+    "VIAJES"
+  ],
+  "desplazamiento": 770
+}

@@ -1,0 +1,18 @@
+{
+  "entrada": 0.125,
+  "color": "#FFBD54",
+  "titulo": "Nivel de drama",
+  "valores": [
+    15,
+    39,
+    68,
+    99
+  ],
+  "items": [
+    "LUNES",
+    "SIN WIFI",
+    "SIN PAN",
+    "SIN CAFÉ"
+  ],
+  "desplazamiento": 755
+}

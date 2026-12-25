@@ -1,0 +1,47 @@
+# /efectos
+
+Ponle un efecto a un vídeo desde Claude Code en Windows o Mac. El vídeo se procesa en tu equipo.
+
+**Para instalarlo**, pega el enlace de este repositorio en Claude Code y dile «instala esto». Después prueba a escribir
+
+```text
+/efectos foco mi-video.mp4
+/efectos detras "mi viaje.mp4" con la palabra VACACIONES desde el segundo 2
+```
+
+Busca **mi-video-foco.mp4** junto al original. Si ya existe, la copia lleva un número. Se conservan el encuadre, la duración y el audio. Si el vídeo es mudo, sigue mudo.
+
+### Elige un efecto
+
+| Cristal | Lista | Línea de tiempo | Titulares |
+|---|---|---|---|
+| ![cristal](galeria/cristal.jpg) | ![lista](galeria/lista.jpg) | ![linea-tiempo](galeria/linea-tiempo.jpg) | ![titulares](galeria/titulares.jpg) |
+| **Interruptores** | **Congelar** | **Clasificación** | **Gráfico** |
+| ![interruptores](galeria/interruptores.jpg) | ![congelar](galeria/congelar.jpg) | ![clasificacion](galeria/clasificacion.jpg) | ![grafico](galeria/grafico.jpg) |
+| **Barrido** | **Foco** | **Detrás** | **Cifras** |
+| ![barrido](galeria/barrido.jpg) | ![foco](galeria/foco.jpg) | ![detras](galeria/detras.jpg) | ![cifras](galeria/cifras.jpg) |
+| **Órbita** | **Seguir** | | |
+| ![orbita](galeria/orbita.jpg) | ![seguir](galeria/seguir.jpg) | | |
+
+Foco, detrás, cifras y órbita separan a la persona del fondo. Funcionan sin tarjeta gráfica y avisan de cuánto queda. Elige un plano con buena luz y una silueta clara.
+
+### Instalación para Claude Code
+
+Guarda el repositorio completo en `~/.claude/skills/efectos/`, con `SKILL.md` en la raíz. En Windows, `~` es la carpeta del usuario. Respeta las copias existentes. Comprueba Node.js ≥ 22.19 y npm. Si faltan, instala Node LTS con el gestor del equipo o indica en una frase qué falta. Ejecuta `node instalar.mjs` en esa carpeta. Necesita internet la primera vez. Si el comando no aparece, abre otra sesión de Claude Code.
+
+[Guía de uso](SKILL.md) · [Pruebas y tiempos](INFORME.md) · [Código propio bajo MIT](LICENSE)
+
+<details>
+<summary>Licencias de terceros</summary>
+
+| Descarga del instalador | Licencia |
+|---|---|
+| [HyperFrames](https://github.com/heygen-com/hyperframes) y [Puppeteer](https://github.com/puppeteer/puppeteer) | Apache 2.0 |
+| [GSAP](https://gsap.com/standard-license/) | Licencia estándar gratuita con restricciones para herramientas de animación visual |
+| [Anybody](https://github.com/google/fonts/blob/main/ofl/anybody/OFL.txt) e [Inter](https://github.com/google/fonts/blob/main/ofl/inter/OFL.txt) | SIL OFL 1.1 |
+| [Robust Video Matting](https://github.com/PeterL1n/RobustVideoMatting), MobileNetV3 FP32 | Proyecto GPL-3.0. El [modelo](https://github.com/PeterL1n/RobustVideoMatting/releases/tag/v1.0.0) se descarga por separado al instalar y no se incluye aquí. |
+| [ONNX Runtime](https://github.com/microsoft/onnxruntime) | MIT |
+| [FFmpeg y ffprobe](https://ffmpeg.org/legal.html) | LGPL o GPL según compilación. FFmpeg con x264 usa GPL. |
+| [Chrome Headless Shell](https://developer.chrome.com/blog/chrome-for-testing/) | Condiciones de Google Chrome y avisos de sus componentes. Solo se descarga si hace falta. |
+
+</details>

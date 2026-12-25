@@ -1,0 +1,11 @@
+{
+  "entrada": 0.125,
+  "color": "#FFBD54",
+  "brillo": 1.16,
+  "contraste": 1.14,
+  "saturacion": 1.45,
+  "items": [
+    "Lunes",
+    "Viernes"
+  ]
+}

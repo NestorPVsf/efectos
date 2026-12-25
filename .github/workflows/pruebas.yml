@@ -1,0 +1,35 @@
+name: Pruebas
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 6 * * 1'
+permissions:
+  contents: read
+jobs:
+  instalar:
+    name: ${{ matrix.nombre }}
+    runs-on: ${{ matrix.equipo }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {nombre: Windows, equipo: windows-latest, chrome: ''}
+          - {nombre: Windows sin Chrome, equipo: windows-latest, chrome: --chrome-local}
+          - {nombre: Mac Apple Silicon, equipo: macos-latest, chrome: ''}
+          - {nombre: Mac Apple Silicon sin Chrome, equipo: macos-latest, chrome: --chrome-local}
+          - {nombre: Mac Intel, equipo: macos-15-intel, chrome: --chrome-local}
+          - {nombre: Linux, equipo: ubuntu-latest, chrome: ''}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Instalar desde cero
+        run: node instalar.mjs ${{ matrix.chrome }}
+      - name: Repetir la instalación
+        run: node instalar.mjs
+      - name: Los 14 efectos
+        run: npm test

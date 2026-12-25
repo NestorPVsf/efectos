@@ -1,0 +1,91 @@
+# Prueba en limpio · 25 de diciembre de 2026
+
+**84 de 84 exportaciones correctas** en Windows x64. Los 14 efectos pasaron en vertical y horizontal con sonido, tanto en modo CPU como en modo DirectML. También pasaron los 14 en ambos formatos sin sonido, en CPU. Las imágenes del [README](README.md) son fotogramas de las salidas verticales en CPU. El personaje y el paisaje se dibujan por código.
+
+## Instalación y alcance
+
+- Para usarlo hace falta Claude Code, acceso a internet al instalar y Node.js 22.19 o posterior con npm. Claude puede instalar Node LTS si tiene permisos. El instalador trae FFmpeg, ffprobe, fuentes y bibliotecas. Prueba Chrome en segundo plano, descarga Chrome Headless Shell si hace falta y comprueba la huella SHA-256 del modelo descargado aparte. No requiere Python, CUDA ni una cuenta de render.
+- Copié los archivos del repositorio a una carpeta nueva en el directorio temporal del sistema. Excluí el directorio de trabajo de las pruebas. Usé una caché npm vacía, un perfil temporal y Node 22.24.0 con npm 10.9.9. No reutilicé prototipos, modelos, perfiles, dependencias ni skills. La galería y este informe se completaron después del render.
+- Ejecuté `node instalar.mjs --chrome-local` para probar la descarga incluso con Chrome instalado. Se instalaron 110 paquetes, FFmpeg N-92722, ffprobe de febrero de 2023, Headless Chrome 152.0.7977.75 y RVM MobileNetV3 FP32. Al repetir `node instalar.mjs` pasó las comprobaciones sin repetir las descargas. En el ensayo previo también funcionó el Chrome 159 del sistema.
+- Equipo con Intel Core Ultra 9 285K, GeForce RTX 5080 e Intel Graphics. En CPU se desactivó la aceleración de Chrome y se seleccionó solo CPU en ONNX Runtime. En la segunda serie se exigió DirectML para el recorte. Windows registró actividad de GPU en procesos Node. No se identificó qué adaptador eligió DirectML. La tarjeta física permaneció instalada.
+
+## Segundos por exportación
+
+Cada vídeo dura 3 s. Vertical usa 360 × 640 y horizontal 640 × 360. Las dos primeras parejas de columnas incluyen audio AAC. Las dos últimas son mudas. Los números de la cabecera indican fps. Cada celda es una ejecución, desde la lectura de la entrada hasta cerrar Chrome, sin contar la generación de la prueba ni la verificación. Se ejecutaron dos formatos en paralelo, sin reutilizar máscaras.
+
+**Solo foco, detras, cifras y orbita usan la GPU en la serie DML.** Las otras diez filas miden una segunda ejecución en CPU. DirectML puede tardar más al iniciar el modelo, como ocurrió en foco vertical.
+
+| Efecto | Vertical 24 CPU | Vertical 24 DML | Horizontal 30 CPU | Horizontal 30 DML | Vertical 25 CPU | Horizontal 60 CPU |
+|---|---:|---:|---:|---:|---:|---:|
+| cristal | 0,90 | 0,88 | 0,92 | 0,94 | 0,97 | 1,53 |
+| lista | 0,89 | 0,91 | 0,93 | 0,92 | 0,94 | 1,40 |
+| linea-tiempo | 1,23 | 1,19 | 1,27 | 1,21 | 1,23 | 1,71 |
+| titulares | 0,81 | 0,81 | 0,85 | 0,86 | 0,82 | 1,29 |
+| interruptores | 0,87 | 0,87 | 0,90 | 0,90 | 0,88 | 1,38 |
+| congelar | 0,68 | 0,70 | 0,71 | 0,74 | 0,69 | 1,05 |
+| clasificacion | 0,80 | 0,85 | 0,86 | 0,89 | 0,83 | 1,40 |
+| grafico | 0,87 | 0,87 | 0,92 | 0,91 | 0,86 | 1,43 |
+| barrido | 0,86 | 0,87 | 0,94 | 0,93 | 0,85 | 1,57 |
+| foco | 4,07 | 4,72 | 5,03 | 4,87 | 4,08 | 9,25 |
+| detras | 4,37 | 3,43 | 5,24 | 4,04 | 3,97 | 12,82 |
+| cifras | 4,01 | 3,51 | 4,93 | 4,02 | 4,01 | 13,88 |
+| orbita | 4,38 | 3,88 | 6,41 | 4,24 | 4,69 | 14,12 |
+| seguir | 0,98 | 0,86 | 0,91 | 0,92 | 0,83 | 1,44 |
+
+## Qué se comprobó
+
+- El MP4 existe, tiene contenido y conserva ancho, alto, duración, fotogramas y fps. En los 56 casos con sonido coincidió el SHA-256 del flujo de audio copiado. Los otros 28 siguieron sin pista de audio.
+- En el segundo 2 se comparó la luminancia de cada píxel con la entrada. Se exigió que más del 1 % cambiara en más de 30 niveles sobre 255. En foco se comprobó además que la cara siguiera iluminada y el cielo se oscureciera. En congelar se comprobó que la mitad superior dejara de moverse.
+- Revisé fotogramas de los dos formatos. En una prueba adicional de foco a 1080 × 1920, 24 fps y 6 s, el modo automático eligió DirectML. Tardó 16,4 s, conservó 144 fotogramas y el audio tuvo la misma huella. La estimación inicial fue de 22 s restantes.
+- Probé un MP4 con rotación de 90°, los alias `todo`, `follow` y `spotlight`, rutas con espacios y tildes, un JSON con inicio y duración y dos exportaciones seguidas sin sobrescribir. En seguir, el rótulo apareció dentro del intervalo de 1,5 a 2,5 s y desapareció al terminar.
+
+## Límites observados
+
+En el plano horizontal, foco deja visible parte de una montaña junto al hombro en algunos fotogramas. El recorte depende de la escena. La prueba usa un dibujo y no valida pelo fino ni movimientos rápidos de una persona real. Los rótulos tienen posiciones predefinidas.
+
+La prueba cubre MP4 H.264 de frecuencia constante con AAC o sin sonido. Otras pistas deben ser compatibles con MP4 para poder copiarlas. El motor usa la tasa media si los tiempos de los fotogramas varían. npm avisa de que la dependencia indirecta `boolean@3.2.0` está obsoleta. La compilación de FFmpeg incluida para Windows es de 2018.
+
+No dispuse de un Mac para ejecutar la prueba. El instalador contempla Intel y Apple Silicon y en ambos usa CPU para el recorte. No se publicó el repositorio ni se instaló en una cuenta de Claude Code. Se verificaron los scripts que llama la skill. Queda sin probar la instalación desde un enlace en una sesión real de Claude Code.
+
+## Repetir las pruebas
+
+Desde una copia instalada, `npm test` ejecuta los dos clips con sonido en CPU y dos efectos de control por cada clip mudo. Para repetir las seis series completas por separado, usa estas órdenes. Las dos de DirectML requieren Windows con GPU compatible. Cada serie guarda sus MP4 y un CSV con formato, efecto, motor, segundos y porcentaje de píxeles cambiados en una carpeta nueva dentro de `pruebas/salidas/`.
+
+```text
+node pruebas/probar.mjs cpu vertical
+node pruebas/probar.mjs cpu horizontal
+node pruebas/probar.mjs dml vertical
+node pruebas/probar.mjs dml horizontal
+node pruebas/probar.mjs cpu mudo25 cristal lista linea-tiempo titulares interruptores congelar clasificacion grafico barrido seguir foco detras cifras orbita
+node pruebas/probar.mjs cpu mudo60 cristal lista linea-tiempo titulares interruptores congelar clasificacion grafico barrido seguir foco detras cifras orbita
+```
+
+## Inventario de la entrega
+
+Se crearon 56 archivos en el repositorio. Las dependencias descargadas y los vídeos de prueba quedan fuera de la entrega.
+
+| Archivos | Finalidad |
+|---|---|
+| `README.md`, `SKILL.md`, `LICENSE`, `INFORME.md` | Uso y licencias de terceros, instrucciones para Claude Code, licencia MIT y resultados. |
+| `instalar.mjs`, `package.json`, `package-lock.json`, `.gitignore` | Instalación repetible, versiones y exclusión de archivos locales. |
+| `efectos.mjs`, `motor.mjs`, `base.html`, `recorte.mjs` | Selección y tiempos, codificación y audio, composición y recorte local. |
+| `pruebas/clip.mjs`, `pruebas/probar.mjs` | Generación del dibujo y verificación automática. |
+
+Cada carpeta de la segunda columna contiene exactamente `composicion.js` para el dibujo del efecto y `params.json` para sus ejemplos. La tercera columna identifica cada vista previa.
+
+| Efecto | Carpeta | Imagen |
+|---|---|---|
+| cristal | `efectos/glass-widgets/` | `galeria/cristal.jpg` |
+| lista | `efectos/todo/` | `galeria/lista.jpg` |
+| linea-tiempo | `efectos/timeline/` | `galeria/linea-tiempo.jpg` |
+| titulares | `efectos/match-cut/` | `galeria/titulares.jpg` |
+| interruptores | `efectos/apple-toggles/` | `galeria/interruptores.jpg` |
+| congelar | `efectos/freeze-frame/` | `galeria/congelar.jpg` |
+| clasificacion | `efectos/tier-list/` | `galeria/clasificacion.jpg` |
+| grafico | `efectos/glass-graph/` | `galeria/grafico.jpg` |
+| barrido | `efectos/grade-wipe/` | `galeria/barrido.jpg` |
+| foco | `efectos/spotlight/` | `galeria/foco.jpg` |
+| detras | `efectos/text-behind/` | `galeria/detras.jpg` |
+| cifras | `efectos/over-the-shoulder/` | `galeria/cifras.jpg` |
+| orbita | `efectos/orbit/` | `galeria/orbita.jpg` |
+| seguir | `efectos/seguir/` | `galeria/seguir.jpg` |

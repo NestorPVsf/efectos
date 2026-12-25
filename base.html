@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8">
+<style>
+@font-face{font-family:Any;src:url(data:font/woff2;base64,@ANY@);font-weight:100 900}
+@font-face{font-family:Inter;src:url(data:font/woff2;base64,@INTER@);font-weight:700}
+body{margin:0}
+</style>
+<body><div data-composition-id="main" data-width="@W@" data-height="@H@" data-duration="@D@" data-start="0">
+<canvas id="art" width="@W@" height="@H@"></canvas></div>
+<script>
+const p=@PARAMS@, c=document.querySelector('#art').getContext('2d')
+const W=c.canvas.width,H=c.canvas.height, apaisado=W>H
+const zoom=Math.min(W/1080,H/(apaisado?1360:1670))
+const margen=(W/zoom-1080)/2, lateral=Math.min(410,margen*.7)
+const cream='#FFF5E3',gold=p.color,ink='#151320',mint='#7BF5D5'
+const cl=x=>Math.min(1,Math.max(0,x)),ease=x=>1-(1-cl(x))**3
+function lienzo(w,h){
+ const canvas=document.createElement('canvas')
+ canvas.width=w;canvas.height=h
+ return canvas.getContext('2d',{willReadFrequently:true})
+}
+const mix=lienzo(W,H), escala=Math.min(1,640/Math.max(W,H))
+const w=Math.round(W*escala),h=Math.round(H*escala),mask=lienzo(w,h)
+const source=new Image(),photos=[]
+function box(x,y,w,h,r,col,stroke){
+ c.beginPath();c.roundRect(x,y,w,h,r);c.fillStyle=col;c.fill()
+ if(stroke){c.lineWidth=3;c.strokeStyle=stroke;c.stroke()}
+}
+function glass(x,y,w,h){
+ c.save();c.beginPath();c.roundRect(x,y,w,h,38);c.clip();c.resetTransform()
+ c.filter='blur('+Math.max(2,18*zoom)+'px)';c.drawImage(source,0,0);c.restore()
+ const g=c.createLinearGradient(x,y,x+w,y+h)
+ g.addColorStop(0,'#534f55db');g.addColorStop(.52,'#1c1a28e6');g.addColorStop(1,'#302939c9')
+ c.save();c.shadowColor='#08031966';c.shadowBlur=30*zoom;c.shadowOffsetY=16*zoom
+ box(x,y,w,h,38,g,'#fff5e389');c.restore()
+}
+function txt(str,x,y,size,color=cream,max=930,align='center',face='Any'){
+ c.font=(face==='Any'?900:700)+' '+size+'px '+face;c.textAlign=align;c.textBaseline='middle'
+ c.fillStyle=color;c.fillText(str,x,y,max)
+}
+function label(s,x,y,size=35,col=cream,w=800,align='center'){txt(s,x,y,size,col,w,align,'Inter')}
+function amber(y,h){let g=c.createLinearGradient(0,y,0,y+h);g.addColorStop(0,'#ffe6a3');g.addColorStop(.5,gold);g.addColorStop(1,'#ff774a');return g}
+function cut(){
+ c.save();c.resetTransform();c.globalAlpha=1;c.globalCompositeOperation='destination-out'
+ c.drawImage(mask.canvas,0,0,W,H);c.restore()
+}
+function photo(i,x,y,w,h){
+ const im=photos[i], k=Math.min(im.width/w,im.height/h)
+ c.drawImage(im,(im.width-w*k)/2,(im.height-h*k)/2,w*k,h*k,x,y,w,h)
+}
+function paint(t,frame){
+ c.clearRect(0,0,W,H)
+ if(t<p.entrada || t>=p.entrada+p.duracion)return
+ const u=cl((t-p.entrada)/p.duracion),a=ease(u*7)
+ c.save();c.translate(W/2,H/2);c.scale(zoom,zoom);c.translate(-540,-960+(p.desplazamiento||0))
+ c.globalAlpha=a
+ @FX@
+ c.restore()
+}
+async function cargar(jpg,recortar){
+ if(jpg){
+   source.src='data:image/jpeg;base64,'+jpg
+   await source.decode()
+ }
+ if(recortar){
+   mask.drawImage(source,0,0,w,h)
+   const bytes=new Uint8Array(mask.getImageData(0,0,w,h).data.buffer)
+   return {w,h,rgb:bytes.toBase64()}
+ }
+}
+function componer(i,alfa){
+ if(alfa){
+   const raw=Uint8Array.fromBase64(alfa),image=mask.createImageData(w,h)
+   for(let j=0;j<w*h;j++)image.data[4*j+3]=raw[j]
+   mask.putImageData(image,0,0)
+ }
+ window.__player.seek(i/p.fps)
+ paint(clock.t,i)
+ mix.drawImage(source,0,0)
+ mix.drawImage(c.canvas,0,0)
+ return mix.canvas.toDataURL('image/jpeg',.96).split(',')[1]
+}
+const clock={t:0}
+</script></body></html>
