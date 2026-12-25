@@ -109,6 +109,7 @@ try {
           })
           const margen=W*.035, ideal=Math.min(W-margen-g.ancho/2||0,Math.max(margen+g.ancho/2||0,W*cabeza))
           salida.push({texto:grupos[i].join(' '),palabras:grupos[i].length,delante:g.delante,fuera,entrando,
+            lineas:g.lineas.map(l=>l.texto),
             letra:Math.max(...medidas.map(m=>m.letra)),total:Math.max(...medidas.map(m=>m.total)),
             tapaLetra:mediana(medidas.map(m=>m.letra)),tapaTotal:mediana(medidas.map(m=>m.total)),
             ancho:g.ancho/W,alto:g.alto/H,descentrado:Math.abs(g.cx-ideal)/W,px:Math.round(g.size)})
@@ -121,6 +122,7 @@ try {
         if(g.palabras>3) fallos.push('Más de tres palabras: '+donde)
         if(g.letra>.16||g.total>.08) fallos.push('No se lee entero: '+donde)
         if(g.fuera) fallos.push('Se sale: '+donde)
+        if(g.lineas.length>1&&g.lineas.some(t=>t.length<3)) fallos.push('Una letra sola en su línea: '+donde)
         if(nombre==='alta') continue
         // Con aire sobre la cabeza tiene que quedar detrás: la persona tapa algo de verdad,
         // el texto es grande y va centrado en ella.

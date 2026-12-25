@@ -124,8 +124,7 @@ function detrasDeLaPersona(opciones,mayor,mascaras,silueta){
   for(const factor of [1,.93,.86,.8,.74,.68,.62,.56]) for(const o of opciones){
     const size=o.size*factor
     if(size<minimo) continue
-    const b=bloque(o.textos,size), suelta=o.textos.length>1&&o.textos.some(t=>t.length<3)
-    const base=size/mayor-.04*(o.textos.length-1)-(suelta?.1:0)
+    const b=bloque(o.textos,size), base=size/mayor-.04*(o.textos.length-1)
     if(base+EXTRA<=nota) continue
     // La franja en la que la cabeza muerde es estrecha: el paso va con el tamaño de la letra.
     const paso=Math.max(W/w,size*.02), primero=Math.max(H*.02,cima-b.alto)
@@ -158,9 +157,7 @@ function dondeSeLea(opciones,silueta){
   for(const factor of [1,.86,.74,.63,.54,.46,.39,.33]) for(const o of opciones){
     const size=Math.min(tope,o.size)*factor
     if(size<corto*.08&&factor<1) continue
-    // Una «A» sola en su línea se lee mal.
-    const suelta=o.textos.length>1&&o.textos.some(t=>t.length<3)
-    const b=bloque(o.textos,size), base=size/tope-.04*(o.textos.length-1)-(suelta?.1:0)
+    const b=bloque(o.textos,size), base=size/tope-.04*(o.textos.length-1)
     for(const centro of [.5,.38,.62,.26,.74]) for(let top=H*.035;top<=Math.min(H*.66,H*.96-b.alto);top+=H*.02){
       const cx=Math.min(W-margen-b.ancho/2,Math.max(margen+b.ancho/2,W*centro))
       const sinSolape=base-.12*Math.abs(cx/W-.5)-.2*top/H
@@ -180,7 +177,8 @@ function dondeSeLea(opciones,silueta){
 function colocarTexto(palabras,alfas){
   const mascaras=alfas.map(a=>Uint8Array.fromBase64(a)), silueta=unir(mascaras)
   const corto=Math.min(W,H), margen=W*.035
-  const opciones=repartos(palabras).map(textos=>{
+  // Una «A» sola en su línea parece otro rótulo: esos repartos no valen.
+  const opciones=repartos(palabras).filter(t=>t.length<2||t.every(x=>x.length>=3)).map(textos=>{
     const medida=bloque(textos,100)
     return {textos,size:Math.min(corto*.55,100*(W-2*margen)/medida.ancho,100*H*.45/medida.alto)}
   })
