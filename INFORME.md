@@ -72,7 +72,7 @@ node pruebas/probar.mjs cpu mudo60 cristal lista linea-tiempo titulares interrup
 
 ## Inventario de la entrega
 
-El repositorio tiene 57 archivos. Las dependencias descargadas y los vídeos de prueba quedan fuera de la entrega.
+Las dependencias descargadas y los vídeos de prueba quedan fuera de la entrega.
 
 | Archivos | Finalidad |
 |---|---|
