@@ -69,7 +69,10 @@ export async function medida(page) {
 
 // Una sola imagen con varios instantes, para mirar antes de elegir el momento o de entregar.
 export function hoja(clip,destino,desde=0,hasta,elegidos) {
-  const info=sondear(clip), tiempos=elegidos??instantes(desde,hasta??info.duracion,6)
+  const info=sondear(clip)
+  // Nada más allá del último fotograma: la hoja diría un segundo que no es el que enseña.
+  const ultimo=Math.max(0,info.duracion-1.5/info.fps)
+  const tiempos=(elegidos??instantes(desde,hasta??info.duracion,6)).map(t=>Math.min(t,ultimo))
   const apaisado=info.ancho>info.alto, carpeta=fs.mkdtempSync(path.join(os.tmpdir(),'efectos-hoja-'))
   try {
     tiempos.forEach((t,i)=>fs.writeFileSync(path.join(carpeta,i+'.jpg'),fotograma(clip,t,apaisado?640:360,info)))

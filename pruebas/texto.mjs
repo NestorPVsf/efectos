@@ -188,13 +188,16 @@ try {
       delete p.desplazamiento;p.delante=false
       colocarCifras([sobre([])])
       componer(20,sobre([p.desplazamiento]))
+      p.desplazamiento=-450
+      const forzado={...colocarCifras([sobre([])]),d:p.desplazamiento}
       const sueltos=p.valores
       p.valores=sueltos.map((_,i)=>10*(i+1));delete p.desplazamiento
       const numeros=colocarCifras([sobre([])])
       p.valores=sueltos
-      return {una,sube,todas,despues:peor,numeros}
+      return {una,sube,todas,despues:peor,numeros,forzado}
     })
     assert.equal(r.numeros.delante,false,'Las cifras escritas como números deben colocarse igual')
+    assert.ok(r.forzado.delante&&r.forzado.d>0,'Un ajuste a mano que no cabe deja las tarjetas cortadas: '+JSON.stringify(r.forzado))
     assert.equal(r.una.delante,false);assert.equal(r.sube,-150,'No sube las tarjetas al taparse un rótulo')
     assert.equal(r.todas.delante,true,'Con los rótulos tapados en todas las alturas debe ir delante')
     assert.ok(r.despues.hay&&r.despues.letra>.22,'No avisa cuando la persona se mueve: '+JSON.stringify(r.despues))
@@ -219,6 +222,8 @@ try {
     const rara=path.join(carpeta,'100% mía');fs.mkdirSync(rara)
     process.env.TMPDIR=process.env.TEMP=process.env.TMP=rara
     const imagen=path.join(rara,'hoja.jpg')
+    const [tarde]=hoja(video,imagen,0,undefined,[info.duracion+1])
+    assert.ok(tarde<info.duracion,'La hoja rotula un segundo que el vídeo no tiene')
     hoja(video,imagen)
     assert.ok(fs.statSync(imagen).size>2000,'La hoja de revisión sale vacía')
     console.log('OK texto largo, tandas cortas y ruta con «%»')

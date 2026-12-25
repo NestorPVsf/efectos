@@ -157,7 +157,7 @@ function dondeSeLea(opciones,silueta){
   let mejor=null,nota=-Infinity
   for(const factor of [1,.86,.74,.63,.54,.46,.39,.33]) for(const o of opciones){
     const size=Math.min(tope,o.size)*factor
-    if(size<corto*.08&&factor<1) continue
+    if(size<corto*.08) continue
     const b=bloque(o.textos,size), base=size/tope-.04*(o.textos.length-1)
     for(const centro of [.5,.38,.62,.26,.74]) for(let top=H*.035;top<=Math.min(H*.66,H*.96-b.alto);top+=H*.02){
       const cx=Math.min(W-margen-b.ancho/2,Math.max(margen+b.ancho/2,W*centro))
@@ -225,7 +225,8 @@ function colocarCifras(alfas){
   }
   const sitio=(p.desplazamiento===undefined?[0,-150,-300]:[p.desplazamiento]).find(d=>tapa(d)<=MAX_LETRA)
   p.delante=sitio===undefined
-  p.desplazamiento=sitio??p.desplazamiento??Math.round(H*.22/zoom)+290
+  // Si no caben detrás van abajo, como dice el aviso: un ajuste a mano podía dejarlas cortadas.
+  p.desplazamiento=sitio??Math.round(H*.22/zoom)+290
   return {delante:p.delante}
 }
 
