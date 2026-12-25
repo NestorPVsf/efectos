@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import {createHash} from 'node:crypto'
-import {execFileSync} from 'node:child_process'
+import {execFileSync, execSync} from 'node:child_process'
 import {createRequire} from 'node:module'
 
 const require = createRequire(import.meta.url)
@@ -20,9 +20,20 @@ async function instalar() {
   const local = path.resolve('.local')
   consejo = 'No puedo escribir en la carpeta de la skill: cópiala en tu carpeta de usuario y repite.'
   fs.mkdirSync(local, {recursive:true})
+  // Dentro de .local se borran carpetas: si es un enlace, se borraría en otro sitio.
+  if (!fs.lstatSync(local).isDirectory()) {
+    consejo = 'La carpeta .local de la skill es un enlace a otro sitio: bórralo y repite «node instalar.mjs».'
+    throw Error('.local no es una carpeta')
+  }
   const sello = '.local/instalacion'
   const id = [process.platform,process.arch,hash(fs.readFileSync('package-lock.json'))].join('-')
   const paquetes = Object.keys(require('./package.json').dependencies)
+  const descargar = () => {
+    consejo = 'No he podido descargar las herramientas: '+SIN_RED
+    // Orden fija en una sola cadena: npm es un .cmd en Windows y así Node 24 no avisa (DEP0190).
+    execSync('npm ci --ignore-scripts --no-fund --no-audit --fetch-retries=1',
+      {stdio:'pipe',timeout:600000,maxBuffer:64*1024*1024})
+  }
   if (!fs.existsSync(sello) || fs.readFileSync(sello,'utf8') !== id ||
       paquetes.some(n => !fs.existsSync('node_modules/'+n+'/package.json'))) {
     const disco = fs.statfsSync('.')
@@ -31,17 +42,24 @@ async function instalar() {
       throw Error('Poco espacio libre')
     }
     console.log('Instalando herramientas y fuentes (puede tardar unos minutos)…')
-    consejo = 'No he podido descargar las herramientas: '+SIN_RED
-    const win = process.platform === 'win32'
-    execFileSync(win ? 'npm.cmd' : 'npm',
-      ['ci','--ignore-scripts','--no-fund','--no-audit','--fetch-retries=1'],
-      {shell:win, stdio:'pipe'})
+    descargar()
   }
-  consejo = 'Las herramientas de vídeo no arrancan: borra la carpeta node_modules de la skill y repite «node instalar.mjs».'
-  for (const bin of ['ffmpeg','ffprobe']) {
-    const file = require('@'+bin+'-installer/'+bin).path
-    if (process.platform !== 'win32') fs.chmodSync(file,0o755)
-    console.log(execFileSync(file,['-version'],{encoding:'utf8',stdio:['ignore','pipe','pipe']}).split('\n')[0])
+  const arrancar = () => {
+    consejo = 'Las herramientas de vídeo no arrancan: repite «node instalar.mjs» y, si sigue igual, reinicia el equipo.'
+    for (const bin of ['ffmpeg','ffprobe']) {
+      const file = require('@'+bin+'-installer/'+bin).path
+      if (process.platform !== 'win32') fs.chmodSync(file,0o755)
+      console.log(execFileSync(file,['-version'],{encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout:60000,killSignal:'SIGKILL'}).split('\n')[0])
+    }
+  }
+  try { arrancar() }
+  catch (e) {
+    // npm termina bien aunque falle la descarga de un paquete opcional, y los binarios de cada
+    // sistema lo son. Se descarga otra vez antes de molestar a nadie.
+    console.log('Falta alguna herramienta de vídeo; la descargo otra vez…')
+    if (process.env.CI) console.log(e.stack || e) // El paquete lanza cadenas, sin pila.
+    descargar()
+    arrancar()
   }
   const {default: puppeteer,PUPPETEER_REVISIONS} = await import('puppeteer-core')
   const {install, Browser} = await import('@puppeteer/browsers')
@@ -72,7 +90,9 @@ async function instalar() {
     // Una descarga cortada deja la carpeta a medias y bloquea la siguiente.
     fs.rmSync(path.join(local,browser), {recursive:true, force:true})
     const chrome = await install({cacheDir:local, browser, buildId:PUPPETEER_REVISIONS[browser]})
-    consejo = 'Chrome no arranca en este equipo: reinícialo y repite «node instalar.mjs».'
+    consejo = process.platform === 'linux'
+      ? 'Chrome no arranca: en Linux instala Google Chrome desde google.com/chrome y repite «node instalar.mjs».'
+      : 'Chrome no arranca en este equipo: reinícialo y repite «node instalar.mjs».'
     await probar(chrome.executablePath)
   }
   const modelo = '.local/rvm.onnx'
@@ -98,7 +118,7 @@ async function instalar() {
 instalar().catch(e => {
   try {
     fs.mkdirSync(path.join(import.meta.dirname,'.local'), {recursive:true})
-    fs.writeFileSync(path.join(import.meta.dirname,'.local/ultimo-error.txt'), [e.stack,e.stdout,e.stderr].join('\n'))
+    fs.writeFileSync(path.join(import.meta.dirname,'.local/ultimo-error.txt'), [e.stack || e,e.stdout,e.stderr].join('\n'))
   } catch {}
   console.error(e.code==='ENOSPC' ? 'No queda espacio en el disco: libera unos gigas y repite «node instalar.mjs».' : consejo)
   process.exitCode=1

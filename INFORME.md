@@ -55,6 +55,8 @@ Los binarios no cambian. El FFmpeg para Mac con Apple Silicon (4.4) no trae `zsc
 
 Fuera del tramo del efecto, el fotograma ya no pasa por Chrome. En un Linux compartido, un vídeo de 4 s a 720 × 1280 y 60 fps con un efecto de 1 s tardó 11,7 s frente a 33,8 s antes.
 
+El HDR se ajusta a un máximo de 1000 nits: en un vídeo HDR10 (PQ) con luces más intensas, esas zonas salen en blanco sin detalle.
+
 No probé archivos grabados con un iPhone o un Android reales, vídeos en 4K ni DirectML después de estos cambios. El vídeo de 5 minutos de la prueba es de 90 × 160.
 
 ## Repetir las pruebas
