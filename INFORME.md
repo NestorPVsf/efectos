@@ -47,13 +47,15 @@ npm avisa de que la dependencia indirecta `boolean@3.2.0` está obsoleta. La com
 
 ## Vídeos de móvil y errores
 
-GitHub Actions ejecuta `npm test` en Windows x64 (con y sin Chrome), Mac con Apple Silicon (con y sin Chrome), Mac Intel y Linux x64. En los seis pasaron los 28 casos de `pruebas/entradas.mjs` y las 32 exportaciones de `pruebas/probar.mjs`, todo en CPU.
+GitHub Actions ejecuta `npm test` en Windows x64 (con y sin Chrome), Mac con Apple Silicon (con y sin Chrome), Mac Intel y Linux x64. En los seis pasaron los 32 casos de `pruebas/entradas.mjs` y las 32 exportaciones de `pruebas/probar.mjs`, todo en CPU.
 
-Los casos usan archivos generados por la propia prueba, que imitan lo que sale de un móvil: HEVC de 8 bits con pista de datos, HDR HLG y PQ de 10 bits, rotación de 90, 180 y 270 grados, ritmo variable, audio PCM y MP3, WebM con y sin duración escrita, una segunda pista de audio ilegible como la espacial del iPhone, medidas impares, 1 y 5 minutos y los archivos que no se pueden abrir. También cubren un WebM con la imagen retrasada, listas disfrazadas de vídeo, dos órdenes a la vez, órdenes cortadas y FFmpeg parado. Las pruebas que envían señales a FFmpeg solo corren en Mac y Linux. La carpeta de las pruebas lleva espacios, tildes y un emoji.
+Los casos usan archivos generados por la propia prueba, que imitan lo que sale de un móvil: HEVC de 8 bits con pista de datos, HDR HLG y PQ de 10 bits, rotación de 90, 180 y 270 grados, ritmo variable, audio PCM y MP3, WebM con y sin duración escrita, una segunda pista de audio ilegible como la espacial del iPhone, medidas impares, 1 y 5 minutos y los archivos que no se pueden abrir. También cubren un WebM con la imagen retrasada, listas disfrazadas de vídeo, dos órdenes a la vez, órdenes cortadas, FFmpeg parado, discos sin enlaces duros y carpetas compartidas. Las pruebas que envían señales a FFmpeg o lo sustituyen por un guion solo corren en Mac y Linux. La carpeta de las pruebas lleva espacios, tildes y un emoji.
 
 Los binarios no cambian. El FFmpeg para Mac con Apple Silicon (4.4) no trae `zscale`, así que el HDR se convierte con una tabla 3D calculada en el propio equipo y el filtro `lut3d`. En los parches de prueba el blanco de referencia queda entre 228 y 252 sobre 255 y el gris medio entre 90 y 130. Sin conversión quedarían cerca de 191 y 97.
 
 Fuera del tramo del efecto, el fotograma ya no pasa por Chrome. En un Linux compartido, un vídeo de 4 s a 720 × 1280 y 60 fps con un efecto de 1 s tardó 11,7 s frente a 33,8 s antes.
+
+Leer un WebM sin duración escrita y el último paso del guardado tienen un margen que crece con el tamaño del archivo (se supone al menos 500 KB/s).
 
 El HDR se ajusta a un máximo de 1000 nits: en un vídeo HDR10 (PQ) con luces más intensas, esas zonas salen en blanco sin detalle.
 

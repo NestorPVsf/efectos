@@ -76,12 +76,14 @@ async function instalar() {
     finally { await browser.close() }
     fs.writeFileSync(registro,exe)
   }
+  // El que funcionó la última vez, el del equipo y, si ninguno arranca, una descarga.
+  const candidatos = []
+  if (fs.existsSync(registro)) candidatos.push(() => fs.readFileSync(registro,'utf8'))
+  if (!process.argv.includes('--chrome-local')) candidatos.push(() => puppeteer.executablePath('chrome'))
   let disponible = false
-  if (fs.existsSync(registro) || !process.argv.includes('--chrome-local')) {
-    try {
-      await probar(fs.existsSync(registro) ? fs.readFileSync(registro,'utf8') : await puppeteer.executablePath('chrome'))
-      disponible = true
-    } catch { console.log('No se pudo usar el Chrome del equipo.') }
+  for (const candidato of candidatos) {
+    try { await probar(await candidato()); disponible = true; break }
+    catch { console.log('No se pudo usar un Chrome del equipo.') }
   }
   if (!disponible) {
     console.log('Descargando Chrome Headless Shell…')
@@ -117,8 +119,11 @@ async function instalar() {
 
 instalar().catch(e => {
   try {
-    fs.mkdirSync(path.join(import.meta.dirname,'.local'), {recursive:true})
-    fs.writeFileSync(path.join(import.meta.dirname,'.local/ultimo-error.txt'), [e.stack || e,e.stdout,e.stderr].join('\n'))
+    const local = path.join(import.meta.dirname,'.local')
+    fs.mkdirSync(local, {recursive:true})
+    // Con .local enlazado tampoco se escribe el detalle: iría a parar a otro sitio.
+    if (fs.lstatSync(local).isDirectory())
+      fs.writeFileSync(path.join(local,'ultimo-error.txt'), [e.stack || e,e.stdout,e.stderr].join('\n'))
   } catch {}
   console.error(e.code==='ENOSPC' ? 'No queda espacio en el disco: libera unos gigas y repite «node instalar.mjs».' : consejo)
   process.exitCode=1

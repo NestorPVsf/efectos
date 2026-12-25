@@ -24,7 +24,7 @@ Usa el nombre, alias o descripción que encaje. Acepta tildes y espacios en espa
 | congelar | freeze-frame | Congela la imagen mientras continúa el sonido. `titulo` y `detalle`. |
 | clasificacion | tier-list | Podio con `titulo`, tres `filas` y tres `items`. |
 | grafico | glass-graph | Barras animadas. `titulo`, cuatro `items` y cuatro `valores` numéricos positivos. |
-| barrido | grade-wipe | Transición de color. Dos `items`, `brillo`, `contraste` y `saturacion`. |
+| barrido | grade-wipe | Transición de color. Dos `items`, `brillo` y `contraste` (0.5 a 2) y `saturacion` (0 a 3). |
 | foco | spotlight | Oscurece el fondo. `oscuridad` entre 0 y 1. |
 | detras | text-behind | Una `palabra` grande detrás de la persona. |
 | cifras | over-the-shoulder | Dos tarjetas. Dos `items`, dos `valores` y una `unidad`. |
