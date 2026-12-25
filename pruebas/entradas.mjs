@@ -1,10 +1,13 @@
 // Vídeos como los que tiene la gente, generados aquí mismo, y los errores que puede ver.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import {execFileSync,spawn,spawnSync} from 'node:child_process'
+import {createHash} from 'node:crypto'
+import {createRequire} from 'node:module'
 import {pathToFileURL} from 'node:url'
-import {render} from '../efectos.mjs'
+import {publicar,render} from '../efectos.mjs'
 import {abrirChrome,codificar,ff,fotogramas,leer,pistas,PLAZOS,raiz,sondear} from '../motor.mjs'
 
 const salida=path.join(import.meta.dirname,'salidas')
@@ -211,10 +214,41 @@ function falla(dice,...args) {
 casos['ajustes de color que no son números']=async()=>{
   const bueno=crear('color.mp4',...imagen(96,96,10,1),...h264)
   for(const [efecto,clave,valor] of [['barrido','brillo','1.2'],['barrido','contraste',null],['barrido','saturacion','x'],
-    ['foco','oscuridad','0.5'],['grafico','valores',[1,'2',3,4]]]){
+    ['foco','oscuridad','0.5'],['grafico','valores',[1,'2',3,4]],['barrido','brillo',0],['barrido','contraste',-1],
+    ['barrido','saturacion',9],['foco','oscuridad',1.5]]){
     fs.writeFileSync(en('color.json'),JSON.stringify({[clave]:valor}))
     falla(new RegExp('«'+clave+'»'),efecto,bueno,en('color.json'))
   }
+  await render('barrido',bueno,{...breve,brillo:2,contraste:.5,saturacion:0}) // Los extremos valen.
+}
+
+casos['sin enlaces duros el MP4 aparece de una vez']=async()=>{
+  const base=en('exfat'), entero=en('provisional.bin')
+  fs.writeFileSync(entero,'entero'); fs.writeFileSync(base+'.mp4','de antes')
+  const {linkSync,copyFileSync,renameSync}=fs
+  fs.linkSync=()=>{ throw Object.assign(Error('sin enlaces'),{code:'EPERM'}) }
+  fs.copyFileSync=()=>{ throw Error('copiar escribe el nombre final poco a poco') }
+  try {
+    assert.equal(publicar(entero,base),base+'-2.mp4')
+    fs.renameSync=()=>{ throw Error('falla al mover') }
+    assert.throws(()=>publicar(base+'-2.mp4',base),/falla al mover/)
+  } finally { Object.assign(fs,{linkSync,copyFileSync,renameSync}) }
+  assert.equal(fs.readFileSync(base+'-2.mp4','utf8'),'entero')
+  assert.equal(fs.readFileSync(base+'.mp4','utf8'),'de antes')
+  assert(!fs.existsSync(entero))
+  assert(!fs.existsSync(base+'-3.mp4'),'Quedó el nombre reservado')
+}
+
+casos['nombre muy largo y carpeta compartida con otro equipo']=async()=>{
+  // En Windows lo que está limitado es la ruta entera.
+  const f=crear('n'.repeat(process.platform==='win32'?80:225)+'.mp4',...imagen(96,96,10,1),...h264)
+  const equipo=createHash('sha256').update(os.hostname()).digest('hex').slice(0,8)
+  const propio=en('sin-terminar-'+equipo+'-999999999-abcdef'), ajeno=en('sin-terminar-ffffffff-999999999-abcdef')
+  fs.mkdirSync(propio); fs.mkdirSync(ajeno)
+  await render('lista',f,breve)
+  assert(!fs.existsSync(propio),'No recogió lo suyo')
+  assert(fs.existsSync(ajeno),'Borró el render de otro equipo')
+  fs.rmdirSync(ajeno)
 }
 
 casos['una lista disfrazada de vídeo no hace leer otros archivos']=async()=>{
@@ -336,7 +370,52 @@ casos['instalar no borra a través de un .local enlazado']=async()=>{
   const r=spawnSync(process.execPath,[path.join(copia,'instalar.mjs')],{encoding:'utf8',timeout:60000})
   assert.equal(r.status,1,r.stdout+r.stderr)
   assert.match(r.stderr,/enlace/)
+  assert(!fs.existsSync(path.join(fuera,'ultimo-error.txt')),'Se escribió fuera de la skill')
   assert(fs.existsSync(path.join(fuera,'chrome-headless-shell')),'Se borró fuera de la skill')
+}
+
+casos['recorrer un WebM grande tiene más margen y si no llega lo dice']=async()=>{
+  if(process.platform==='win32') return // El sustituto de ffprobe es un guion de consola.
+  const grabar=(nombre,filtro,...args)=>{
+    fs.writeFileSync(en(nombre),ff(...lavfi(filtro),...args,'-c:v','libvpx','-deadline','realtime','-f','webm','pipe:1'))
+    return en(nombre)
+  }
+  const grande=grabar('grande.webm','nullsrc=s=640x360:r=25:d=2','-vf','noise=alls=100:allf=t','-b:v','20M')
+  const chico=grabar('chico.webm','testsrc2=s=160x120:r=25:d=1')
+  assert(fs.statSync(grande).size>2e6,'La prueba no es grande')
+  const ffprobe=createRequire(import.meta.url)('@ffprobe-installer/ffprobe'), real=ffprobe.path
+  const lento=(nombre,orden)=>{
+    fs.writeFileSync(en(nombre),'#!/bin/sh\ncase "$*" in *packet=*) '+orden+';; esac\nexec "'+real+'" "$@"\n',{mode:0o755})
+    ffprobe.path=en(nombre)
+  }
+  try {
+    await conPlazo(2000,async()=>{
+      lento('lento.sh','sleep 3')
+      assert.equal(sondear(grande).duracion.toFixed(0),'2')
+      lento('parado.sh','exec sleep 30')
+      assert.throws(()=>sondear(chico),/tarda demasiado/)
+    })
+  } finally { ffprobe.path=real }
+}
+
+casos['la segunda pasada del guardado tiene margen según el tamaño']=async()=>{
+  if(process.platform==='win32') return
+  const f=crear('ruido.mp4',...lavfi('nullsrc=s=640x360:r=30:d=2'),'-vf','noise=alls=100:allf=t',...h264)
+  const jpgs=[]
+  for await(const jpg of fotogramas(f)) jpgs.push(Buffer.from(jpg))
+  const destino=en('ruido-copia.mp4')
+  await conPlazo(2000,async()=>{
+    let seguir
+    async function* cuadros(){
+      yield* jpgs
+      await espera(1000)
+      assert(fs.statSync(destino).size>2e6,'El archivo aún es pequeño')
+      // FFmpeg quieto más que el plazo, como cuando reescribe un archivo grande sin mover la fecha.
+      senal('STOP'); seguir=setTimeout(()=>senal('CONT'),4500)
+    }
+    try { await codificar(destino,'30',cuadros()) } finally { clearTimeout(seguir) }
+  })
+  assert.equal(Number(video(destino).nb_frames),60)
 }
 
 casos['errores en una frase']=async()=>{

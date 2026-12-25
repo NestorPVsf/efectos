@@ -31,8 +31,11 @@ export function explicar(e) {
 export const PLAZOS = {ms:120000}
 const callado = extra => ({stdio:['ignore','pipe','pipe'],maxBuffer:64*1024*1024,timeout:PLAZOS.ms,killSignal:'SIGKILL',...extra})
 export const ff = (...args) => execFileSync(binario('ffmpeg'), ['-v','error','-y',...args],callado())
-const sonda = (file,...args) => execFileSync(binario('ffprobe'),['-v','error',...args,file],callado()).toString()
-export const pistas = file => JSON.parse(sonda(file,'-show_streams','-of','json')).streams
+const sonda = (file,extra,...args) => execFileSync(binario('ffprobe'),['-v','error',...args,file],callado(extra)).toString()
+// ponytail: recorrer o reescribir un archivo entero tarda según su tamaño; se supone que avanza al
+// menos a 500 KB/s. Un disco más lento pediría vigilar el avance real desde otro proceso.
+const holgura = file => { try { return Math.ceil(fs.statSync(file).size/500) } catch { return 0 } }
+export const pistas = file => JSON.parse(sonda(file,{},'-show_streams','-of','json')).streams
 
 const razon = s => { const [n,d]=String(s||'').split('/').map(Number); return n/(d??1) || 0 }
 const HDR = ['arib-std-b67','smpte2084']
@@ -51,9 +54,15 @@ function analizar(clip) {
     throw new Aviso('No encuentro el vídeo «'+clip+'»: comprueba el nombre y la carpeta.')
   if (esFoto(clip)) throw new Aviso('Eso es una imagen fija: elige un vídeo.')
   binario('ffprobe')
-  let datos
-  try { datos=JSON.parse(sonda(clip,...SOLO_VIDEO,'-show_streams','-show_format','-of','json')) }
-  catch (e) { throw new Aviso('No puedo abrir ese archivo como vídeo: vuelve a copiarlo desde el móvil o expórtalo como MP4.',e.stderr) }
+  const leerDatos = (extra,...args) => {
+    try { return sonda(clip,extra,...SOLO_VIDEO,...args) }
+    catch (e) {
+      throw new Aviso(e.code==='ETIMEDOUT'
+        ? 'El vídeo tarda demasiado en leerse: cópialo a una carpeta de tu equipo y repite.'
+        : 'No puedo abrir ese archivo como vídeo: vuelve a copiarlo desde el móvil o expórtalo como MP4.',e.stderr||e.stack)
+    }
+  }
+  const datos=JSON.parse(leerDatos({},'-show_streams','-show_format','-of','json'))
   const video=datos.streams?.find(s=>s.codec_type==='video' && !s.disposition?.attached_pic)
   if (!video) throw new Aviso('Ese archivo no tiene imagen: elige un vídeo.')
   const media=razon(video.avg_frame_rate), nominal=razon(video.r_frame_rate)
@@ -70,7 +79,7 @@ function analizar(clip) {
   else {
     // WebM y MKV: la etiqueta DURATION a veces es el instante final y a veces la longitud,
     // y lo grabado en el navegador no trae ninguna. El último paquete no engaña.
-    const final=sonda(clip,...SOLO_VIDEO,'-select_streams',String(video.index),
+    const final=leerDatos({timeout:PLAZOS.ms+holgura(clip)},'-select_streams',String(video.index),
       '-show_entries','packet=pts_time,duration_time','-of','csv=p=0')
       .split('\n').reduce((max,linea)=>{
         const [pts,largo]=linea.split(',').map(parseFloat)
@@ -178,12 +187,12 @@ const cola = proceso => {
 }
 
 // Mata el proceso si la huella no cambia durante el plazo. Devuelve cómo apagar la vigilancia.
-function vigilar(proceso,huella=()=>'') {
+function vigilar(proceso,huella=()=>'',margen=()=>0) {
   let antes=huella(), desde=Date.now()
   const reloj=setInterval(()=>{
     const ahora=huella()
     if (ahora!==antes) { antes=ahora; desde=Date.now() }
-    else if (Date.now()-desde>=PLAZOS.ms) { proceso.parado=true; proceso.kill('SIGKILL') }
+    else if (Date.now()-desde>=PLAZOS.ms+margen()) { proceso.parado=true; proceso.kill('SIGKILL') }
   },Math.min(5000,PLAZOS.ms/4))
   return () => clearInterval(reloj)
 }
@@ -259,9 +268,11 @@ export async function codificar(destino, tasa, imagenes, clip, temporal=destino)
     : salida.parado ? 'El guardado se ha quedado parado: comprueba que hay espacio libre en el disco y repite.'
     : 'No he podido guardar el MP4: comprueba que hay espacio libre en el disco y repite.',errores()||fallo?.stack)
   const esperar = async promesa => {
+    // Al final, +faststart reescribe el archivo entero sin que cambie de tamaño, y en Windows o en red
+    // la fecha puede no moverse hasta cerrar: el margen crece con el archivo.
     const apagar = vigilar(salida,()=>{
       try { const s=fs.statSync(destino); return s.size+':'+s.mtimeMs } catch { return '' }
-    })
+    },()=>holgura(destino))
     try { return await promesa } finally { apagar() }
   }
   const muerto = () => salida.exitCode!==null || salida.signalCode!==null

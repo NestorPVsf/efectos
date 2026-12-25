@@ -37,6 +37,14 @@ jobs:
         run: |
           rm -rf "node_modules/@ffmpeg-installer/$(node -p 'process.platform+"-"+process.arch')"
           node instalar.mjs
+      - name: Si el Chrome apuntado ya no arranca, busca otro
+        shell: bash
+        run: |
+          printf /no/existe > .local/chrome.txt
+          salida=$(node instalar.mjs ${{ matrix.chrome }})
+          echo "$salida"
+          # Sin --chrome-local tiene que servir el Chrome del equipo, sin descargar otro.
+          [ -n "${{ matrix.chrome }}" ] || [[ $salida != *"Descargando Chrome"* ]]
       - name: Los 14 efectos
         run: npm test
       - name: Causa del fallo

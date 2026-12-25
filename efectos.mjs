@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import {createHash} from 'node:crypto'
 import {fileURLToPath} from 'node:url'
 import {abrirChrome,Aviso,codificar,explicar,fotograma,fotogramas,leer,raiz,sondear} from './motor.mjs'
 import {colocar,hoja,medida,mirarTandas} from './mirar.mjs'
@@ -14,26 +15,32 @@ export const alias={
 export const conRecorte=['foco','detras','cifras','orbita']
 // Separar la silueta cuesta mucho: sin duración pedida, como mucho un minuto.
 export const TOPE=60
+// Margen de los valores de color: fuera de él sale un vídeo negro, quemado o ilegible.
+const RANGOS={brillo:[.5,2],contraste:[.5,2],saturacion:[0,3],oscuridad:[0,1]}
 
 // Da nombre definitivo sin pisar nada, aunque otra orden esté publicando a la vez.
 export function publicar(parcial,base) {
   for(let n=1;;n++){
     const destino=base+(n>1?'-'+n:'')+'.mp4'
     try { fs.linkSync(parcial,destino); return destino }
-    catch(e) {
-      if(e.code==='EEXIST') continue
-      // Hay discos (USB en exFAT, carpetas de red) que no admiten enlaces.
-      try { fs.copyFileSync(parcial,destino,fs.constants.COPYFILE_EXCL); return destino }
-      catch(e) { if(e.code!=='EEXIST') throw e }
-    }
+    catch(e) { if(e.code==='EEXIST') continue }
+    // Discos sin enlaces (USB en exFAT, carpetas de red): se reserva el nombre y se mueve encima.
+    // Copiar dejaría un MP4 a medias si algo se corta.
+    try { fs.closeSync(fs.openSync(destino,'wx')) }
+    catch(e) { if(e.code==='EEXIST') continue; throw e }
+    try { fs.renameSync(parcial,destino); return destino }
+    catch(e) { fs.rmSync(destino,{force:true}); throw e }
   }
 }
 
 const vivo = pid => { try { process.kill(pid,0); return true } catch(e) { return e.code==='EPERM' } }
+// Corto, para que quepa con nombres de vídeo largos, y con el equipo resumido: en una carpeta
+// compartida el número de proceso de otro ordenador no dice nada aquí y su render no se toca.
+const PROVISIONAL='sin-terminar-'+createHash('sha256').update(os.hostname()).digest('hex').slice(0,8)+'-'
 // Si una orden anterior murió de golpe (cerrar la ventana, apagar), su carpeta provisional sobra.
-function barrer(carpeta,prefijo) {
+function barrer(carpeta) {
   for(const nombre of fs.readdirSync(carpeta)){
-    const pid=nombre.startsWith(prefijo) && /^(\d+)-/.exec(nombre.slice(prefijo.length))?.[1]
+    const pid=nombre.startsWith(PROVISIONAL) && /^(\d+)-\w{6}$/.exec(nombre.slice(PROVISIONAL.length))?.[1]
     if(pid && !vivo(Number(pid))) try { fs.rmSync(path.join(carpeta,nombre),{recursive:true,force:true}) } catch {}
   }
 }
@@ -103,14 +110,16 @@ export async function render(nombre,entrada,params={}) {
       throw new Aviso('En «'+k+'» hacen falta exactamente '+v.length+' valores.')
     const numeros=typeof v==='number' ? [p[k]] : Array.isArray(v)&&typeof v[0]==='number' ? p[k] : []
     if(!numeros.every(Number.isFinite)) throw new Aviso('En «'+k+'» escribe números sin comillas, por ejemplo 1.2.')
+    const rango=RANGOS[k]
+    if(rango&&!(p[k]>=rango[0]&&p[k]<=rango[1])) throw new Aviso('En «'+k+'» usa un número entre '+rango[0]+' y '+rango[1]+'.')
   }
   if(key==='detras'&&!String(p.palabra).trim()) throw new Aviso('Escribe la palabra que va detrás.')
   // Se escribe en una carpeta provisional y solo se publica al acabar: nunca queda un MP4 a medias.
-  const base=path.join(carpeta,name+'-'+key), prefijo=name+'-'+key+'.sin-terminar-'
+  const base=path.join(carpeta,name+'-'+key)
   let temporal
   try {
-    barrer(carpeta,prefijo)
-    temporal=fs.mkdtempSync(path.join(carpeta,prefijo+process.pid+'-'))
+    barrer(carpeta)
+    temporal=fs.mkdtempSync(path.join(carpeta,PROVISIONAL+process.pid+'-'))
   } catch(e) { throw new Aviso('No puedo escribir en la carpeta del vídeo: copia el vídeo a Descargas y repite.',e.stack) }
   const parcial=path.join(temporal,'video.mp4')
   const borrar=()=>{ try { fs.rmSync(temporal,{recursive:true,force:true,maxRetries:10,retryDelay:100}) } catch {} }
