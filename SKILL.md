@@ -42,7 +42,8 @@ Usa el nombre, alias o descripción que encaje. Acepta tildes y espacios en espa
    - ningún rótulo tapa los ojos ni la boca de nadie;
    - todo el texto se lee entero y queda dentro del encuadre;
    - en foco, todas las personas de delante siguen iluminadas y no hay manchas claras en el fondo;
-   - en detras y cifras, la persona no corta ninguna letra ni número.
+   - en cifras, la persona no corta ninguna letra ni número;
+   - en detras, la cabeza puede tapar la parte baja de las letras, pero el texto se sigue leyendo entero.
 
    Si algo falla, corrige y repite: otro momento, un texto más corto u otra posición. Lee también las líneas que empiezan por `AVISO`. Como mucho dos repeticiones; si sigue mal, entrega la mejor copia y di en una frase qué queda mal. Borra las copias descartadas que hayas creado tú. Si no puedes abrir imágenes, dilo: no des el resultado por revisado.
 7. Entrega la ruta del MP4 que imprimió el script, di en una frase qué has visto en la revisión y transmite los avisos que sigan valiendo. Se guarda junto al original como `mi vídeo-foco.mp4`, `mi vídeo-foco-2.mp4`, etc. Nunca borres el original. Si falla, el script imprime una frase que dice qué hacer: repítesela a la persona. El detalle técnico queda en `.local/ultimo-error.txt`; míralo solo si tienes que arreglar la instalación.

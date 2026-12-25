@@ -81,7 +81,8 @@ export function limpiar(alfa,w,h,previa) {
     }
   }
   const mayor=Math.max(0,...piezas.map(p=>p.area))
-  // Una mano que entra por el borde se queda aunque sea pequeña. El margen entre
+  // Una mano que entra por un lado o por abajo se queda aunque sea pequeña. El borde de arriba
+  // no cuenta: ahí lo suelto suele ser una lámpara o un estante. El margen entre
   // 10 % y 18 % evita que una pieza aparezca y desaparezca entre fotogramas.
   const queda=piezas.map(p=>{
     if(!p.firme) return false

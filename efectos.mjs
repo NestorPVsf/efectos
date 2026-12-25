@@ -114,6 +114,7 @@ export async function render(nombre,entrada,params={}) {
     if(rango&&!(p[k]>=rango[0]&&p[k]<=rango[1])) throw new Aviso('En «'+k+'» usa un número entre '+rango[0]+' y '+rango[1]+'.')
   }
   if(key==='detras'&&!String(p.palabra).trim()) throw new Aviso('Escribe la palabra que va detrás.')
+  if(key==='detras'&&params.desplazamiento!==undefined) console.log('AVISO: en detras el texto se coloca solo; «desplazamiento» no se aplica.')
   // Se escribe en una carpeta provisional y solo se publica al acabar: nunca queda un MP4 a medias.
   const base=path.join(carpeta,name+'-'+key)
   let temporal

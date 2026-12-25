@@ -71,6 +71,8 @@ try {
         plan=[]
         const grupos=partir(texto)
         for(const g of grupos) colocarTexto(g,alfas.map(a=>a.toBase64()))
+        // Un grupo rechazado no entra en el plan y dejaría la cuadrícula sin medirlo.
+        if(plan.length!==grupos.length) throw new Error('La cuadrícula rechazó «'+texto+'»')
         source.width=W;source.height=H
         const gris=lienzo(W,H);gris.fillStyle='#777';gris.fillRect(0,0,W,H)
         source.src=gris.canvas.toDataURL();await source.decode()
@@ -186,8 +188,13 @@ try {
       delete p.desplazamiento;p.delante=false
       colocarCifras([sobre([])])
       componer(20,sobre([p.desplazamiento]))
-      return {una,sube,todas,despues:peor}
+      const sueltos=p.valores
+      p.valores=sueltos.map((_,i)=>10*(i+1));delete p.desplazamiento
+      const numeros=colocarCifras([sobre([])])
+      p.valores=sueltos
+      return {una,sube,todas,despues:peor,numeros}
     })
+    assert.equal(r.numeros.delante,false,'Las cifras escritas como números deben colocarse igual')
     assert.equal(r.una.delante,false);assert.equal(r.sube,-150,'No sube las tarjetas al taparse un rótulo')
     assert.equal(r.todas.delante,true,'Con los rótulos tapados en todas las alturas debe ir delante')
     assert.ok(r.despues.hay&&r.despues.letra>.22,'No avisa cuando la persona se mueve: '+JSON.stringify(r.despues))
@@ -220,5 +227,6 @@ try {
     fs.rmSync(carpeta,{recursive:true,force:true})
   }
 } finally { await browser.close() }
+assert.ok(casos>0,'La cuadrícula no midió nada')
 assert.deepEqual(fallos,[],fallos.length+' fallos:\n'+fallos.slice(0,40).join('\n'))
 console.log('OK texto legible en '+casos+' casos, '+detras+' detrás de la persona')

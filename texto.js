@@ -72,6 +72,7 @@ function tapado(silueta,g,paso=1){
 
 // Una línea de texto lista para dibujar y para medir letra a letra.
 function linea(texto,x,y,size,cara=fuente){
+  texto=String(texto) // en «cifras» los valores pueden llegar como números
   c.font=cara(size)
   const letras=[]
   let previo=''
