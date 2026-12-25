@@ -84,7 +84,7 @@ Las pruebas anteriores usaban un dibujo. Con vídeos de banco de una y dos perso
 - Cada exportación deja en el temporal del sistema una imagen con seis instantes, y la skill obliga a mirarla antes de entregar.
 - `node pruebas/texto.mjs` mide sobre el fotograma final cuánto de cada letra queda tapado, con palabras de 4 a 12 letras y frases de dos y tres, en vertical y horizontal, con la cabeza centrada, ladeada, en movimiento, pegada al borde y con dos personas juntas. Con sitio, exige además que la persona tape algo y que el texto sea grande y esté centrado en ella.
 
-Se probó en Linux con clips de 3 s. Los rótulos de los demás efectos no detectan caras: en un primerísimo plano hay que moverlos con `desplazamiento` tras ver la revisión. Un objeto que la persona sostiene puede quedar oscurecido o a medias en foco.
+Se probó en Linux y en Windows con DirectML, con clips de 3 s. detras solo queda claramente detrás cuando hay aire sobre la cabeza y la persona se mueve poco; si no, avisa. Los rótulos de los demás efectos no detectan caras: en un primerísimo plano hay que moverlos con `desplazamiento` tras ver la revisión. Un objeto que la persona sostiene puede quedar oscurecido o a medias en foco.
 
 ## Inventario de la entrega
 
