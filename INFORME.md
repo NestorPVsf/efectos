@@ -43,13 +43,27 @@ Cada vídeo dura 3 s. Vertical usa 360 × 640 y horizontal 640 × 360. Las dos p
 
 En el plano horizontal, foco deja visible parte de una montaña junto al hombro en algunos fotogramas. El recorte depende de la escena. La prueba usa un dibujo y no valida pelo fino ni movimientos rápidos de una persona real. Los rótulos tienen posiciones predefinidas.
 
-La prueba cubre MP4 H.264 de frecuencia constante con AAC o sin sonido. Otras pistas deben ser compatibles con MP4 para poder copiarlas. El motor usa la tasa media si los tiempos de los fotogramas varían. npm avisa de que la dependencia indirecta `boolean@3.2.0` está obsoleta. La compilación de FFmpeg incluida para Windows es de 2018.
+npm avisa de que la dependencia indirecta `boolean@3.2.0` está obsoleta. La compilación de FFmpeg incluida para Windows es de 2018. Estas series se hicieron antes de los cambios del apartado siguiente.
 
-No dispuse de un Mac para ejecutar la prueba. El instalador contempla Intel y Apple Silicon y en ambos usa CPU para el recorte. No se publicó el repositorio ni se instaló en una cuenta de Claude Code. Se verificaron los scripts que llama la skill. Queda sin probar la instalación desde un enlace en una sesión real de Claude Code.
+## Vídeos de móvil y errores
+
+GitHub Actions ejecuta `npm test` en Windows x64 (con y sin Chrome), Mac con Apple Silicon (con y sin Chrome), Mac Intel y Linux x64. En los seis pasaron los 32 casos de `pruebas/entradas.mjs` y las 32 exportaciones de `pruebas/probar.mjs`, todo en CPU.
+
+Los casos usan archivos generados por la propia prueba, que imitan lo que sale de un móvil: HEVC de 8 bits con pista de datos, HDR HLG y PQ de 10 bits, rotación de 90, 180 y 270 grados, ritmo variable, audio PCM y MP3, WebM con y sin duración escrita, una segunda pista de audio ilegible como la espacial del iPhone, medidas impares, 1 y 5 minutos y los archivos que no se pueden abrir. También cubren un WebM con la imagen retrasada, listas disfrazadas de vídeo, dos órdenes a la vez, órdenes cortadas, FFmpeg parado, discos sin enlaces duros y carpetas compartidas. Las pruebas que envían señales a FFmpeg o lo sustituyen por un guion solo corren en Mac y Linux. La carpeta de las pruebas lleva espacios, tildes y un emoji.
+
+Los binarios no cambian. El FFmpeg para Mac con Apple Silicon (4.4) no trae `zscale`, así que el HDR se convierte con una tabla 3D calculada en el propio equipo y el filtro `lut3d`. En los parches de prueba el blanco de referencia queda entre 228 y 252 sobre 255 y el gris medio entre 90 y 130. Sin conversión quedarían cerca de 191 y 97.
+
+Fuera del tramo del efecto, el fotograma ya no pasa por Chrome. En un Linux compartido, un vídeo de 4 s a 720 × 1280 y 60 fps con un efecto de 1 s tardó 11,7 s frente a 33,8 s antes.
+
+Leer un WebM sin duración escrita y el último paso del guardado tienen un margen que crece con el tamaño del archivo (se supone al menos 500 KB/s).
+
+El HDR se ajusta a un máximo de 1000 nits: en un vídeo HDR10 (PQ) con luces más intensas, esas zonas salen en blanco sin detalle.
+
+No probé archivos grabados con un iPhone o un Android reales, vídeos en 4K ni DirectML después de estos cambios. El vídeo de 5 minutos de la prueba es de 90 × 160.
 
 ## Repetir las pruebas
 
-Desde una copia instalada, `npm test` ejecuta los dos clips con sonido en CPU y dos efectos de control por cada clip mudo. Para repetir las seis series completas por separado, usa estas órdenes. Las dos de DirectML requieren Windows con GPU compatible. Cada serie guarda sus MP4 y un CSV con formato, efecto, motor, segundos y porcentaje de píxeles cambiados en una carpeta nueva dentro de `pruebas/salidas/`.
+Desde una copia instalada, `npm test` ejecuta los casos de `pruebas/entradas.mjs`, los dos clips con sonido en CPU y dos efectos de control por cada clip mudo. Para repetir las seis series completas por separado, usa estas órdenes. Las dos de DirectML requieren Windows con GPU compatible. Cada serie guarda sus MP4 y un CSV con formato, efecto, motor, segundos y porcentaje de píxeles cambiados en una carpeta nueva dentro de `pruebas/salidas/`.
 
 ```text
 node pruebas/probar.mjs cpu vertical
@@ -62,7 +76,7 @@ node pruebas/probar.mjs cpu mudo60 cristal lista linea-tiempo titulares interrup
 
 ## Inventario de la entrega
 
-Se crearon 56 archivos en el repositorio. Las dependencias descargadas y los vídeos de prueba quedan fuera de la entrega.
+Las dependencias descargadas y los vídeos de prueba quedan fuera de la entrega.
 
 | Archivos | Finalidad |
 |---|---|
@@ -70,6 +84,7 @@ Se crearon 56 archivos en el repositorio. Las dependencias descargadas y los ví
 | `instalar.mjs`, `package.json`, `package-lock.json`, `.gitignore` | Instalación repetible, versiones y exclusión de archivos locales. |
 | `efectos.mjs`, `motor.mjs`, `base.html`, `recorte.mjs` | Selección y tiempos, codificación y audio, composición y recorte local. |
 | `pruebas/clip.mjs`, `pruebas/probar.mjs` | Generación del dibujo y verificación automática. |
+| `pruebas/entradas.mjs` | Vídeos de móvil generados y mensajes de error. |
 
 Cada carpeta de la segunda columna contiene exactamente `composicion.js` para el dibujo del efecto y `params.json` para sus ejemplos. La tercera columna identifica cada vista previa.
 

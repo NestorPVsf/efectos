@@ -1,6 +1,7 @@
 name: Pruebas
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
   schedule:
@@ -23,13 +24,30 @@ jobs:
           - {nombre: Mac Intel, equipo: macos-15-intel, chrome: --chrome-local}
           - {nombre: Linux, equipo: ubuntu-latest, chrome: ''}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Instalar desde cero
         run: node instalar.mjs ${{ matrix.chrome }}
       - name: Repetir la instalación
         run: node instalar.mjs
+      - name: Se recupera si no llegó una herramienta
+        shell: bash
+        run: |
+          rm -rf "node_modules/@ffmpeg-installer/$(node -p 'process.platform+"-"+process.arch')"
+          node instalar.mjs
+      - name: Si el Chrome apuntado ya no arranca, busca otro
+        shell: bash
+        run: |
+          printf /no/existe > .local/chrome.txt
+          salida=$(node instalar.mjs ${{ matrix.chrome }})
+          echo "$salida"
+          # Sin --chrome-local tiene que servir el Chrome del equipo, sin descargar otro.
+          [ -n "${{ matrix.chrome }}" ] || [[ $salida != *"Descargando Chrome"* ]]
       - name: Los 14 efectos
         run: npm test
+      - name: Causa del fallo
+        if: failure()
+        shell: bash
+        run: cat .local/ultimo-error.txt || true
