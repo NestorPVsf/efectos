@@ -188,7 +188,7 @@ try {
       delete p.desplazamiento;p.delante=false
       colocarCifras([sobre([])])
       componer(20,sobre([p.desplazamiento]))
-      p.desplazamiento=-450
+      p.desplazamiento=-900 // en 1080×1920 esto saca las tarjetas por arriba
       const forzado={...colocarCifras([sobre([])]),d:p.desplazamiento}
       const sueltos=p.valores
       p.valores=sueltos.map((_,i)=>10*(i+1));delete p.desplazamiento
