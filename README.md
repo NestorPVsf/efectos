@@ -36,7 +36,7 @@ Si algo falla, verás una frase que dice qué hacer.
 
 Foco, detrás, cifras y órbita separan a la persona del fondo. Funcionan sin tarjeta gráfica y avisan de cuánto queda. Elige un plano con buena luz y una silueta clara.
 
-Claude mira varios fotogramas del resultado antes de dártelo y repite si un rótulo tapa la cara o algo no se lee. En detrás, el texto se coloca solo según dónde esté tu cabeza; queda mejor con algo de aire por encima.
+Claude mira varios fotogramas del resultado antes de dártelo y repite si un rótulo tapa la cara o algo no se lee. En detrás, el texto sale grande, centrado en ti y con tu cabeza tapando un poco las letras por abajo. Queda mejor con una palabra corta y con algo de aire por encima de la cabeza.
 
 ### Instalación para Claude Code
 

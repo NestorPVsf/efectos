@@ -54,8 +54,9 @@ export async function recortador(modo='auto') {
   }
 }
 
-// Deja la silueta firme: fuera los velos sueltos y la gente pequeña del fondo, que
-// salían como manchas claras. Modifica alfa y devuelve las zonas conservadas.
+// Deja la silueta firme: fuera los velos sueltos, que salían como manchas claras.
+// Otra persona puede ser pequeña, así que se decide por lo seguro que está el modelo
+// y por si ya estaba, no solo por el tamaño. Modifica alfa y devuelve las zonas conservadas.
 export function limpiar(alfa,w,h,previa) {
   const n=w*h, zona=new Int32Array(n), cola=new Int32Array(n), piezas=[]
   const vecinos=(j,f)=>{

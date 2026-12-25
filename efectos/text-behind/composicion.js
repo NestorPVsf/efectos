@@ -1,7 +1,9 @@
 // El sitio lo decide texto.js mirando la silueta; aquí solo se dibuja.
-const tramo=u*plan.length, g=plan[Math.min(plan.length-1,Math.floor(tramo))]
-const entra=ease(Math.min(1,tramo-Math.floor(tramo))*7*Math.max(1,plan.length/2)), k=.95+.05*entra
-actual=g
+const n=plan.length, i=Math.min(n-1,Math.floor(u*n)), g=plan[i]
+// Cada tanda entra en dos décimas, y desde su primer fotograma ya se ve algo.
+const dentro=t-p.entrada-i*p.duracion/n
+const entra=ease((dentro+1/p.fps)/.2), k=.95+.05*entra
+actual=g.delante?null:escalado(g,k)
 c.resetTransform();c.globalAlpha=entra
 c.translate(g.cx,g.cy);c.scale(k,k);c.translate(-g.cx,-g.cy)
 c.font=fuente(g.size);c.textAlign='left';c.textBaseline='alphabetic'

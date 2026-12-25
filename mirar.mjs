@@ -1,9 +1,19 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import {ff,fotograma,raiz,sondear} from './motor.mjs'
+import {Aviso,ff,fotograma,raiz,sondear} from './motor.mjs'
 
 export const instantes=(desde,hasta,n)=>Array.from({length:n},(_,i)=>desde+(hasta-desde)*(i+.5)/n)
+
+// Menos que esto no da tiempo a leer una tanda de «detras».
+export const MINIMO=1
+
+// Dónde mirar cuando el texto sale por tandas: en el medio de cada una, donde ya se ve entero.
+export function mirarTandas(desde,hasta,tandas) {
+  const tramo=(hasta-desde)/tandas, veces=Math.max(1,Math.floor(6/tandas))
+  return Array.from({length:tandas},(_,i)=>
+    Array.from({length:veces},(_,j)=>desde+tramo*(i+(j+1)/(veces+1)))).flat()
+}
 
 // La silueta en varios instantes del tramo, para colocar antes de dibujar.
 async function siluetas(page,red,clip,info,desde,hasta) {
@@ -25,20 +35,32 @@ export async function colocar(key,page,red,p,clip,info) {
     if(r.delante) console.log('Detrás no se leerían las tarjetas: van delante, abajo.')
     return
   }
-  const grupos=await page.evaluate(frase=>partir(frase),p.palabra), tramo=p.duracion/grupos.length
+  const grupos=await page.evaluate(frase=>partir(frase),p.palabra)
+  const hace=grupos.length*MINIMO
+  if(p.duracion<hace) {
+    p.duracion=Math.min(hace,info.duracion-p.entrada)
+    await page.evaluate(d=>{p.duracion=d},p.duracion)
+    console.log(p.duracion<hace
+      ? 'AVISO: no da tiempo a leer el texto. Empieza antes o usa un texto más corto.'
+      : 'He dejado el texto '+p.duracion+' s para que dé tiempo a leerlo.')
+  }
+  const tramo=p.duracion/grupos.length
   for(const [i,palabras] of grupos.entries()) {
     const desde=p.entrada+i*tramo, alfas=await siluetas(page,red,clip,info,desde,desde+tramo)
     const r=await page.evaluate((...a)=>colocarTexto(...a),palabras,alfas)
+    if(r.ilegible) throw new Aviso('«'+r.texto+'» es demasiado largo para leerse: usa una palabra más corta o sepárala con un espacio.')
     console.log(r.delante
       ? 'AVISO: «'+r.texto+'» no cabe detrás sin que la persona lo tape. Va delante, abajo. Para que quede detrás, usa otro momento o un texto más corto.'
-      : '«'+r.texto+'» colocado detrás.')
+      : r.solapa ? '«'+r.texto+'» colocado detrás.'
+      : 'AVISO: «'+r.texto+'» se lee entero, pero la persona no llega a taparlo y no parece que esté detrás. Prueba un momento en el que esté quieta y con aire por encima, o un texto más corto.')
   }
+  return grupos.length
 }
 
 // Lo medido en todos los fotogramas, no solo en los que sirvieron para colocar.
 export async function medida(page) {
-  const {peor,hay}=await page.evaluate(()=>({peor,hay:plan.some(g=>!g.delante)}))
-  if(!hay) return
+  const peor=await page.evaluate(()=>peor)
+  if(!peor.hay) return
   const pc=Math.round(peor.letra*100)
   console.log('Letras tapadas: como mucho un '+pc+' % de una letra'+(pc?' (segundo '+peor.t.toFixed(1)+').':'.'))
   if(peor.letra>.22) console.log('AVISO: en el segundo '+peor.t.toFixed(1)+' la persona se mueve y tapa demasiado una letra. Elige otro momento u otro texto.')
@@ -46,13 +68,16 @@ export async function medida(page) {
 }
 
 // Una sola imagen con varios instantes, para mirar antes de elegir el momento o de entregar.
-export function hoja(clip,destino,desde=0,hasta) {
-  const info=sondear(clip), tiempos=instantes(desde,hasta??info.duracion,6)
+export function hoja(clip,destino,desde=0,hasta,elegidos) {
+  const info=sondear(clip), tiempos=elegidos??instantes(desde,hasta??info.duracion,6)
   const apaisado=info.ancho>info.alto, carpeta=fs.mkdtempSync(path.join(os.tmpdir(),'efectos-hoja-'))
   try {
     tiempos.forEach((t,i)=>fs.writeFileSync(path.join(carpeta,i+'.jpg'),fotograma(clip,t,apaisado?640:360,info)))
-    ff('-i',path.join(carpeta,'%d.jpg'),'-vf','tile='+(apaisado?'2x3':'3x2')+':padding=8:color=white',
-      '-frames:v','1','-q:v','3',destino)
+    // Un «%» en la ruta temporal se toma como parte del patrón: se escribe doble.
+    const columnas=apaisado?2:3
+    ff('-i',path.join(carpeta.replaceAll('%','%%'),'%d.jpg'),
+      '-vf','tile='+columnas+'x'+Math.ceil(tiempos.length/columnas)+':padding=8:color=white',
+      '-frames:v','1','-update','1','-q:v','3',destino)
   } finally { fs.rmSync(carpeta,{recursive:true,force:true}) }
   return tiempos.map(t=>+t.toFixed(2))
 }

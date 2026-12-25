@@ -1,8 +1,14 @@
-// «detras»: antes de dibujar mira la silueta y coloca el texto donde se lea entero.
+// «detras»: antes de dibujar mira la silueta y coloca el texto lo más grande que se pueda,
+// centrado en la persona y con la cabeza tapando la parte baja de las letras.
 // Corre en la página: usa la misma fuente y los mismos lienzos que el vídeo.
-const MAX_LETRA=.12, MAX_TOTAL=.06, probeta=lienzo(8,8), glifos=new Map()
-let plan=[], actual=null, peor={letra:0,total:0,t:0}
-const fuente=px=>'900 '+px+'px Any'
+
+// Lo que puede tapar de una letra y del conjunto sin que deje de leerse.
+const MAX_LETRA=.12, MAX_TOTAL=.06, MAX_ARRIBA=.02
+// Y lo mínimo que tiene que tapar para que parezca que está detrás.
+const MIN_LETRA=.06, MIN_TOTAL=.01
+const probeta=lienzo(8,8), glifos=new Map()
+let plan=[], actual=null, peor={letra:0,total:0,t:0,hay:false}
+const fuente=px=>'900 '+px+'px Any', fuenteRotulo=px=>'700 '+px+'px Inter'
 
 // Como mucho tres palabras a la vez. Una larga va sola.
 function partir(frase){
@@ -17,13 +23,13 @@ function partir(frase){
 const repartos=palabras=>palabras.length<2?[palabras]:
   repartos(palabras.slice(1)).flatMap(r=>[[palabras[0],...r],[palabras[0]+' '+r[0],...r.slice(1)]])
 
-// Píxeles de una letra a la escala de la máscara, desde su origen en la línea base.
-function glifo(letra,px){
-  const clave=letra+px.toFixed(1)
+// Píxeles de una letra a la escala de la máscara, desde su origen.
+function glifo(letra,px,cara,base){
+  const clave=cara(px.toFixed(1))+base+letra
   if(!glifos.has(clave)){
-    const lado=Math.ceil(px*2), ox=Math.round(px*.4), oy=Math.round(px*1.4)
+    const lado=Math.ceil(px*2)+4, ox=Math.round(px*.4)+2, oy=Math.round(px*1.4)+2
     probeta.canvas.width=probeta.canvas.height=lado
-    probeta.font=fuente(px);probeta.fillText(letra,ox,oy)
+    probeta.font=cara(px);probeta.textBaseline=base;probeta.fillText(letra,ox,oy)
     const d=probeta.getImageData(0,0,lado,lado).data, puntos=[]
     for(let y=0;y<lado;y++)for(let x=0;x<lado;x++) if(d[4*(y*lado+x)+3]>127) puntos.push(x-ox,y-oy)
     glifos.set(clave,puntos)
@@ -32,32 +38,47 @@ function glifo(letra,px){
 }
 
 // Todo lo que la persona ocupa en algún instante del tramo.
-function unir(alfas){
+function unir(mascaras){
   const silueta=new Uint8Array(w*h)
-  for(const a of alfas){
-    const m=Uint8Array.fromBase64(a)
-    for(let i=0;i<m.length;i++) if(m[i]>silueta[i]) silueta[i]=m[i]
-  }
+  for(const m of mascaras) for(let i=0;i<m.length;i++) if(m[i]>silueta[i]) silueta[i]=m[i]
   return silueta
 }
 
-// Cuánto tapa la silueta: la peor letra y el conjunto, de 0 a 1.
+// Cuánto tapa la silueta, de 0 a 1: la peor letra, el conjunto y lo peor de una mitad de arriba.
+// Lo que queda fuera del encuadre cuenta como tapado.
 function tapado(silueta,g,paso=1){
   const s=w/W
-  let letra=0,suma=0,puntos=0
-  for(const l of g.lineas)for(const [signo,dx] of l.letras){
-    const q=glifo(signo,g.size*s), x0=Math.round((l.x+dx)*s), y0=Math.round(l.y*s)
-    let tap=0,n=0
-    for(let i=0;i<q.length;i+=2*paso){
-      const x=x0+q[i],y=y0+q[i+1];n++
-      if(x>=0&&x<w&&y>=0&&y<h) tap+=silueta[y*w+x]
+  let letra=0,arriba=0,suma=0,puntos=0
+  for(const l of g.lineas){
+    const size=l.size??g.size, mitad=l.y-size*.36
+    for(const [signo,dx] of l.letras){
+      const q=glifo(signo,size*s,l.cara??fuente,l.base??'alphabetic')
+      const x0=Math.round((l.x+dx)*s), y0=Math.round(l.y*s), corte=mitad*s-y0
+      let tap=0,alto=0,n=0
+      for(let i=0;i<q.length;i+=2*paso){
+        const x=x0+q[i],y=y0+q[i+1];n++
+        const v=x>=0&&x<w&&y>=0&&y<h?silueta[y*w+x]:255
+        tap+=v
+        if(q[i+1]<corte) alto+=v
+      }
+      if(!n) continue
+      tap/=255;letra=Math.max(letra,tap/n);arriba=Math.max(arriba,alto/255/n);suma+=tap;puntos+=n
     }
-    if(!n) continue
-    tap/=255;letra=Math.max(letra,tap/n);suma+=tap;puntos+=n
   }
-  return {letra,total:suma/(puntos||1)}
+  return {letra,arriba,total:suma/(puntos||1)}
 }
 
+// Una línea de texto lista para dibujar y para medir letra a letra.
+function linea(texto,x,y,size,cara=fuente){
+  c.font=cara(size)
+  const letras=[]
+  let previo=''
+  for(const signo of texto){
+    if(signo.trim()) letras.push([signo,c.measureText(previo).width])
+    previo+=signo
+  }
+  return {texto,letras,x,y}
+}
 function bloque(textos,size){
   c.font=fuente(size);c.textBaseline='alphabetic'
   const medidas=textos.map(t=>c.measureText(t))
@@ -68,28 +89,68 @@ function bloque(textos,size){
     alto:arriba+paso*(textos.length-1)+medidas.at(-1).actualBoundingBoxDescent}
 }
 function situar(b,cx,top){
-  c.font=fuente(b.size)
-  return {size:b.size,cx,cy:top+b.alto/2,y0:top,alto:b.alto,lineas:b.textos.map((texto,i)=>{
-    const letras=[]
-    let previo=''
-    for(const signo of texto){
-      if(signo.trim()) letras.push([signo,c.measureText(previo).width])
-      previo+=signo
-    }
-    return {texto,letras,x:cx-b.anchos[i]/2,y:top+b.arriba+b.paso*i}
-  })}
+  c.textBaseline='alphabetic'
+  return {size:b.size,cx,cy:top+b.alto/2,y0:top,alto:b.alto,ancho:b.ancho,
+    lineas:b.textos.map((texto,i)=>linea(texto,cx-b.anchos[i]/2,top+b.arriba+b.paso*i,b.size))}
+}
+// El mismo texto ampliado o reducido desde su centro: la entrada se mide como se dibuja.
+const escalado=(g,k)=>({size:g.size*k,lineas:g.lineas.map(l=>({
+  x:g.cx+(l.x-g.cx)*k,y:g.cy+(l.y-g.cy)*k,letras:l.letras.map(([signo,dx])=>[signo,dx*k])}))})
+
+// Dónde está la persona: el centro de su parte de arriba, en píxeles del vídeo.
+function centro(silueta){
+  let y0=0
+  for(;y0<h;y0++){
+    let n=0
+    for(let x=0;x<w;x++) if(silueta[y0*w+x]>127) n++
+    if(n>=w*.02) break
+  }
+  let suma=0,n=0
+  for(let y=y0;y<Math.min(h,y0+h*.15);y++)
+    for(let x=0;x<w;x++) if(silueta[y*w+x]>127){suma+=x;n++}
+  return n?suma/n*W/w:W/2
 }
 
-// alfas: máscaras (base64) de varios instantes del tramo. El texto queda quieto.
-function colocarTexto(palabras,alfas){
-  const silueta=unir(alfas), corto=Math.min(W,H), tope=corto*.4, margen=W*.035
-  const opciones=repartos(palabras).map(textos=>{
-    const medida=bloque(textos,100)
-    return {textos,size:Math.min(tope,100*(W-2*margen)/medida.ancho,100*H*.4/medida.alto)}
-  })
+// Grande, centrado en la persona y mordido por abajo. Devuelve null si así no cabe.
+function detrasDeLaPersona(opciones,mayor,mascaras,silueta){
+  const margen=W*.035, minimo=Math.min(W,H)*.08, persona=centro(silueta), medio=mascaras[mascaras.length>>1]
+  let mejor=null,nota=-Infinity
+  for(const factor of [1,.93,.86,.8,.74,.68,.62,.56]) for(const o of opciones){
+    const size=o.size*factor
+    if(size<minimo) continue
+    const b=bloque(o.textos,size), suelta=o.textos.length>1&&o.textos.some(t=>t.length<3)
+    const base=size/mayor-.04*(o.textos.length-1)-(suelta?.1:0)
+    if(base+.04<=nota) continue
+    const sitios=new Set([0,-.07,.07,-.15,.15].map(d=>Math.min(W-margen-b.ancho/2,Math.max(margen+b.ancho/2,persona+d*W))))
+    for(const cx of sitios){
+      const centrado=base-.6*Math.abs(cx-persona)/W
+      if(centrado+.04<=nota) continue
+      for(let top=H*.02;top<=H*.96-b.alto;top+=H*.008){
+        const g=situar(b,cx,top), grueso=tapado(medio,g,3)
+        // Al bajar solo se tapa más.
+        if(grueso.total>.3) break
+        if(grueso.letra>MAX_LETRA+.02||grueso.total>MAX_TOTAL+.01) continue
+        const cada=mascaras.map(m=>tapado(m,g))
+        const max=k=>Math.max(...cada.map(t=>t[k]))
+        if(max('letra')>MAX_LETRA||max('total')>MAX_TOTAL||max('arriba')>MAX_ARRIBA) continue
+        // Tiene que taparse algo casi siempre, no solo en el instante en que se asoma.
+        const mediana=k=>cada.map(t=>t[k]).sort((a,b)=>a-b)[cada.length>>1]
+        const letra=mediana('letra'), total=mediana('total')
+        if(letra<MIN_LETRA||total<MIN_TOTAL) continue
+        const valor=centrado+Math.min(total,.04)
+        if(valor>nota){nota=valor;mejor={...g,delante:false,solapa:true,tapado:{letra:max('letra'),total:max('total')}}}
+      }
+    }
+  }
+  return mejor
+}
+
+// Si así no cabe: donde se lea entero, a ser posible rozando a la persona.
+function dondeSeLea(opciones,silueta){
+  const corto=Math.min(W,H), tope=corto*.4, margen=W*.035
   let mejor=null,nota=-Infinity
   for(const factor of [1,.86,.74,.63,.54,.46,.39,.33]) for(const o of opciones){
-    const size=o.size*factor
+    const size=Math.min(tope,o.size)*factor
     if(size<corto*.08&&factor<1) continue
     // Una «A» sola en su línea se lee mal.
     const suelta=o.textos.length>1&&o.textos.some(t=>t.length<3)
@@ -102,32 +163,60 @@ function colocarTexto(palabras,alfas){
       if(grueso.letra>MAX_LETRA||grueso.total>MAX_TOTAL) continue
       const t=tapado(silueta,g)
       if(t.letra>MAX_LETRA||t.total>MAX_TOTAL) continue
-      // Un poco de solape es lo que hace que parezca estar detrás.
-      const valor=sinSolape+(t.total>.008?.15:0)
-      if(valor>nota){nota=valor;mejor={...g,delante:false,tapado:t}}
+      const solapa=t.total>.008, valor=sinSolape+(solapa?.15:0)
+      if(valor>nota){nota=valor;mejor={...g,delante:false,solapa,tapado:t}}
     }
   }
+  return mejor
+}
+
+// alfas: máscaras (base64) de varios instantes del tramo. El texto queda quieto.
+function colocarTexto(palabras,alfas){
+  const mascaras=alfas.map(a=>Uint8Array.fromBase64(a)), silueta=unir(mascaras)
+  const corto=Math.min(W,H), margen=W*.035
+  const opciones=repartos(palabras).map(textos=>{
+    const medida=bloque(textos,100)
+    return {textos,size:Math.min(corto*.55,100*(W-2*margen)/medida.ancho,100*H*.45/medida.alto)}
+  })
+  const mayor=Math.max(...opciones.map(o=>o.size)), texto=palabras.join(' ')
+  // Más pequeño que esto no se lee en un móvil: hay que pedir otro texto.
+  if(mayor<corto*.08) return {texto,ilegible:true}
+  let mejor=detrasDeLaPersona(opciones,mayor,mascaras,silueta)??dondeSeLea(opciones,silueta)
   if(!mejor){
     // No hay sitio detrás: delante y abajo, que es donde menos tapa una cara.
     const o=opciones.reduce((a,b)=>b.size>a.size?b:a)
     const b=bloque(o.textos,Math.min(o.size,corto*.26))
-    mejor={...situar(b,W/2,Math.min(H*.95-b.alto,H*(apaisado?.76:.72)-b.alto/2)),delante:true,tapado:{letra:0,total:0}}
+    mejor={...situar(b,W/2,Math.min(H*.95-b.alto,H*(apaisado?.76:.72)-b.alto/2)),delante:true,solapa:false,tapado:{letra:0,total:0}}
   }
   plan.push(mejor)
-  return {texto:palabras.join(' '),delante:mejor.delante,letra:mejor.tapado.letra}
+  return {texto,delante:mejor.delante,solapa:mejor.solapa,letra:mejor.tapado.letra}
 }
 
-// «cifras»: las tarjetas van detrás solo si la persona no las tapa.
+// Un rótulo de «cifras» en los píxeles del vídeo, con las mismas medidas que usa txt().
+function rotulo(texto,x,y,size,max,d,cara){
+  c.font=cara(size)
+  const ancho=c.measureText(texto).width
+  const px=size*Math.min(1,max/ancho)*zoom
+  c.font=cara(px)
+  const l=linea(texto,W/2+(x-540)*zoom-c.measureText(texto).width/2,H/2+(y-960+d)*zoom,px,cara)
+  return {...l,size:px,cara,base:'middle'}
+}
+// Los tres textos de una tarjeta, desplazados d en vertical.
+function tarjeta(i,d){
+  const x=[222-lateral,858+lateral][i]
+  return [rotulo(p.items[i],x,501,48,310,d,fuenteRotulo),
+    rotulo(p.valores[i],x,670,253,367,d,fuente),
+    rotulo(p.unidad,x,790,59,250,d,fuenteRotulo)]
+}
+
+// «cifras»: las tarjetas van detrás solo si cada rótulo y cada número se siguen leyendo.
 function colocarCifras(alfas){
-  const silueta=unir(alfas)
-  const tapa=(d)=>Math.max(...[222-lateral,858+lateral].map(x=>{
-    const px=v=>Math.round((W/2+(v-540)*zoom)*w/W), py=v=>Math.round((H/2+(v-960+d)*zoom)*h/H)
-    let suma=0,n=0
-    for(let j=py(470);j<py(820);j++)for(let i=px(x-165);i<px(x+165);i++,n++)
-      suma+=i>=0&&i<w&&j>=0&&j<h?silueta[j*w+i]:255
-    return suma/255/(n||1)
-  }))
-  const sitio=(p.desplazamiento===undefined?[0,-150,-300]:[p.desplazamiento]).find(d=>tapa(d)<=.08)
+  const mascaras=alfas.map(a=>Uint8Array.fromBase64(a))
+  const tapa=d=>{
+    const g={lineas:[...tarjeta(0,d),...tarjeta(1,d)]}
+    return Math.max(...mascaras.map(m=>tapado(m,g).letra))
+  }
+  const sitio=(p.desplazamiento===undefined?[0,-150,-300]:[p.desplazamiento]).find(d=>tapa(d)<=MAX_LETRA)
   p.delante=sitio===undefined
   p.desplazamiento=sitio??p.desplazamiento??Math.round(H*.22/zoom)+290
   return {delante:p.delante}
@@ -135,7 +224,7 @@ function colocarCifras(alfas){
 
 // Comprobación de cada fotograma dibujado contra su propia máscara.
 function vigilar(alfa){
-  if(!actual||actual.delante) return
+  if(!actual) return
   const t=tapado(alfa,actual)
-  if(t.letra>peor.letra) peor={...t,t:clock.t}
+  if(!peor.hay||t.letra>peor.letra) peor={...t,t:clock.t,hay:true}
 }
