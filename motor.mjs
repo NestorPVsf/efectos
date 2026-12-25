@@ -213,6 +213,10 @@ export async function codificar(destino, tasa, imagenes, clip) {
     '-vf','pad=ceil(iw/2)*2:ceil(ih/2)*2','-pix_fmt','yuv420p',...color,'-movflags','+faststart',destino],
     {stdio:['pipe','ignore','pipe']})
   const fin = once(salida,'close'), errores = cola(salida)
+  // Si se corta la orden a medias, no queda un MP4 roto junto al original.
+  const salir = () => process.exit(130)
+  const limpiar = () => { salida.kill('SIGKILL'); try { fs.rmSync(destino,{force:true,maxRetries:3}) } catch {} }
+  process.once('exit',limpiar).once('SIGINT',salir).once('SIGTERM',salir)
   let fallo
   salida.stdin.on('error', e => { fallo=e })
   const sinGuardar = () => new Aviso(/space left/i.test(errores())
@@ -232,5 +236,6 @@ export async function codificar(destino, tasa, imagenes, clip) {
     // Con SIGTERM, el FFmpeg de Mac sigue esperando datos en la tubería y no termina nunca.
     salida.kill('SIGKILL')
     await fin.catch(()=>{}) // En Windows no se puede borrar un archivo que sigue abierto.
+    process.off('exit',limpiar).off('SIGINT',salir).off('SIGTERM',salir)
   }
 }
