@@ -7,11 +7,13 @@ export async function recortador(modo='auto') {
   let proveedor = modo === 'auto' ? (process.platform === 'win32' ? 'dml' : 'cpu') : modo
   let net, estado
   const tensor = (datos, forma) => new ort.Tensor('float32',datos,forma)
+  const cero = () => Array.from({length:4},()=>tensor([0],[1,1,1,1]))
+  let previa
   async function iniciar() {
     net = await ort.InferenceSession.create(path.join(import.meta.dirname,'.local/rvm.onnx'),{
       executionProviders:[proveedor],intraOpNumThreads:4,logSeverityLevel:3
     })
-    estado = Array.from({length:4},()=>tensor([0],[1,1,1,1]))
+    estado = cero()
     console.log('Recorte en '+(proveedor==='cpu'?'CPU (puede tardar más)':'GPU con DirectML')+'.')
   }
   async function proteger(fn) {
@@ -28,6 +30,8 @@ export async function recortador(modo='auto') {
   await proteger(iniciar)
   return {
     cerrar:()=>net.release(),
+    // Entre fotogramas sueltos no hay memoria de la toma anterior.
+    reinicia() { estado=cero(); previa=undefined },
     async mascara({rgb,w,h}) {
       const datos = Buffer.from(rgb,'base64'), n=w*h
       const canales = new Float32Array(3*n)
@@ -37,13 +41,58 @@ export async function recortador(modo='auto') {
         canales[i+2*n]=datos[4*i+2]/255
       }
       const result = await proteger(()=>net.run({
-        src:tensor(canales,[1,3,h,w]),downsample_ratio:tensor([0.5],[1]),
+        // La proporción que recomienda RVM: con 0,5 un vertical se analizaba a 180 px de ancho.
+        src:tensor(canales,[1,3,h,w]),downsample_ratio:tensor([Math.min(1,512/Math.max(w,h))],[1]),
         r1i:estado[0],r2i:estado[1],r3i:estado[2],r4i:estado[3]
       }))
       estado=[result.r1o,result.r2o,result.r3o,result.r4o]
       const alfa = Buffer.allocUnsafe(n), valores=result.pha.data
       for (let i=0;i<n;i++) alfa[i]=255*Math.max(0,Math.min(1,(valores[i]-.16)/.72))
+      previa=limpiar(alfa,w,h,previa)
       return alfa.toString('base64')
     }
   }
+}
+
+// Deja la silueta firme: fuera los velos sueltos y la gente pequeña del fondo, que
+// salían como manchas claras. Modifica alfa y devuelve las zonas conservadas.
+export function limpiar(alfa,w,h,previa) {
+  const n=w*h, zona=new Int32Array(n), cola=new Int32Array(n), piezas=[]
+  const vecinos=(j,f)=>{
+    const x=j%w
+    if(x) f(j-1)
+    if(x<w-1) f(j+1)
+    if(j>=w) f(j-w)
+    if(j<n-w) f(j+w)
+  }
+  for(let i=0;i<n;i++) {
+    if(zona[i]||alfa[i]<128) continue
+    const pieza={area:0,firme:0,borde:false,antes:0}, id=piezas.push(pieza)
+    let fin=1
+    cola[0]=i; zona[i]=id
+    for(let k=0;k<fin;k++) {
+      const j=cola[k], x=j%w
+      pieza.area++
+      if(alfa[j]>=230) pieza.firme++
+      if(!x||x===w-1||j>=n-w) pieza.borde=true
+      if(previa?.[j]) pieza.antes++
+      vecinos(j,v=>{ if(!zona[v]&&alfa[v]>=128) { zona[v]=id; cola[fin++]=v } })
+    }
+  }
+  const mayor=Math.max(0,...piezas.map(p=>p.area))
+  // Una mano que entra por el borde se queda aunque sea pequeña. El margen entre
+  // 10 % y 18 % evita que una pieza aparezca y desaparezca entre fotogramas.
+  const queda=piezas.map(p=>p.firme>0 && (p.area>=mayor*(p.antes>p.area/2?.1:.18) || (p.borde&&p.area>=n*.003)))
+  const conservada=new Uint8Array(n), cerca=new Uint8Array(n)
+  let fin=0, desde=0
+  for(let i=0;i<n;i++) if(zona[i]&&queda[zona[i]-1]) { conservada[i]=1; cerca[i]=255; cola[fin++]=i }
+  // El pelo y los dedos viven a pocos píxeles de lo conservado. Fuera de ahí se
+  // desvanece: un corte seco dejaba el borde dentado.
+  for(let paso=1,alcance=Math.round(Math.max(w,h)*.02);paso<=alcance;paso++) {
+    const hasta=fin, peso=Math.min(255,Math.ceil(510*(1-(paso-1)/alcance)))
+    for(let k=desde;k<hasta;k++) vecinos(cola[k],v=>{ if(!cerca[v]) { cerca[v]=peso; cola[fin++]=v } })
+    desde=hasta
+  }
+  for(let i=0;i<n;i++) if(alfa[i]>cerca[i]) alfa[i]=cerca[i]
+  return conservada
 }
