@@ -60,6 +60,18 @@ node pruebas/probar.mjs cpu mudo25 cristal lista linea-tiempo titulares interrup
 node pruebas/probar.mjs cpu mudo60 cristal lista linea-tiempo titulares interruptores congelar clasificacion grafico barrido seguir foco detras cifras orbita
 ```
 
+## Personas reales, 25 de diciembre de 2026
+
+Las pruebas anteriores usaban un dibujo. Con vídeos de banco de una y dos personas fallaban tres cosas: en detras la cabeza tapaba las letras, en foco quedaban manchas claras y en cristal y cifras los paneles caían sobre la cara o detrás de ella.
+
+- detras mira la silueta en varios instantes del tramo y coloca el texto donde se lea, sin moverlo después. Cada fotograma se mide contra su máscara y avisa si una letra queda tapada en más de un 22 %. Si no hay sitio detrás, va delante y lo dice.
+- El recorte usa la proporción de análisis que recomienda RVM y descarta los velos sueltos y las personas pequeñas del fondo. El modelo tarda entre dos y tres veces más por fotograma que antes; el render completo tarda menos que eso de más, porque el resto no cambia.
+- cifras pone las tarjetas delante y abajo si detrás no se leerían. cristal va en fila bajo la cara en vertical.
+- Cada exportación deja en el temporal del sistema una imagen con seis instantes, y la skill obliga a mirarla antes de entregar.
+- `node pruebas/texto.mjs` mide sobre el fotograma final cuánto de cada letra queda tapado: 112 casos con palabras de 4 a 12 letras y frases de dos y tres, en vertical y horizontal, con la cabeza centrada, ladeada, pegada al borde y con dos personas juntas.
+
+Se probó en Linux con clips de 3 s. Los rótulos de los demás efectos no detectan caras: en un primerísimo plano hay que moverlos con `desplazamiento` tras ver la revisión. Un objeto que la persona sostiene puede quedar oscurecido o a medias en foco.
+
 ## Inventario de la entrega
 
 Se crearon 56 archivos en el repositorio. Las dependencias descargadas y los vídeos de prueba quedan fuera de la entrega.

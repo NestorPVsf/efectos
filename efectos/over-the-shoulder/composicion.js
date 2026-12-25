@@ -6,4 +6,5 @@ p.items.forEach((s,i)=>{
  txt(p.valores[i],0,0,253,i?amber(-116,206):cream,367)
  label(p.unidad,0,120,59,cream,250);c.restore()
 })
-cut()
+// colocarCifras decide: detrás del hombro si se leen; si no, delante y abajo.
+if(!p.delante) cut()

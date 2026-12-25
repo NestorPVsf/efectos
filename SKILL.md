@@ -26,7 +26,7 @@ Usa el nombre, alias o descripción que encaje. Acepta tildes y espacios en espa
 | grafico | glass-graph | Barras animadas. `titulo`, cuatro `items` y cuatro `valores` numéricos positivos. |
 | barrido | grade-wipe | Transición de color. Dos `items`, `brillo`, `contraste` y `saturacion`. |
 | foco | spotlight | Oscurece el fondo. `oscuridad` entre 0 y 1. |
-| detras | text-behind | Una `palabra` grande detrás de la persona. |
+| detras | text-behind | Una `palabra` o frase corta, grande, detrás de la persona. |
 | cifras | over-the-shoulder | Dos tarjetas. Dos `items`, dos `valores` y una `unidad`. |
 | orbita | orbit | Seis fotos del vídeo giran alrededor de la persona. Seis `items`. |
 | seguir | follow | Simula una pulsación. `cuenta`, `antes` y `despues`. No conecta con redes sociales. |
@@ -34,7 +34,24 @@ Usa el nombre, alias o descripción que encaje. Acepta tildes y espacios en espa
 ## Montaje y entrega
 
 1. Localiza el vídeo desde la carpeta del usuario. Si hay varias opciones posibles o falta un dato indispensable, haz una sola pregunta breve con lo que falte. Usa los textos que te dé y el momento indicado. Si solo pide probar un efecto, usa los ejemplos sin preguntar. Para datos reales, pide las cifras o la cuenta que falten. No las inventes.
-2. Elige un texto corto. Consulta `efectos/<alias>/params.json` (para seguir, `efectos/seguir/params.json`). Si hace falta personalizar, crea un JSON UTF-8 temporal solo con los cambios, sin editar la plantilla. Sustituye listas completas. Por ejemplo, `{"palabra":"¡HOLA!","entrada":1.5,"duracion":2,"color":"#FFC740"}`. Los tiempos son segundos. Sin ajustes, el efecto entra al principio (congelar hacia 1,25 s) y dura hasta el final; en foco, detras, cifras y orbita, como mucho 60 s. Si el vídeo dura más de un minuto y la persona no ha dicho qué parte quiere, pregúntaselo en una frase antes de empezar. Si se indica un tramo, antes y después se ve el vídeo en movimiento. Elige un tramo que quepa en el vídeo.
-3. Para foco, detras, cifras y orbita, avisa de que separar la silueta puede tardar más que reproducir el vídeo. Comunica la estimación que imprime el proceso. Windows intenta DirectML y vuelve a CPU si no puede. Mac usa CPU. Para forzar CPU usa `{"motor":"cpu"}`.
-4. Ejecuta `node "${CLAUDE_SKILL_DIR}/efectos.mjs" foco "/ruta/mi vídeo.mp4"`, sustituyendo efecto y ruta. Pasa el JSON opcional como tercer argumento. Usa argumentos literales y rutas absolutas entrecomilladas. Elimina solo el JSON temporal que hayas creado. No conviertas el vídeo antes: el script acepta lo que sale de un móvil o de una captura de pantalla. Los vídeos largos o en 4K tardan minutos, así que lanza la orden en segundo plano o con un plazo de al menos 10 minutos. El MP4 solo aparece cuando está terminado.
-5. Comprueba que se creó el MP4 y entrega la ruta que imprimió el script. Se guarda junto al original como `mi vídeo-foco.mp4`, `mi vídeo-foco-2.mp4`, etc. Nunca borres el original. Si falla, el script imprime una frase que dice qué hacer: repítesela a la persona. El detalle técnico queda en `.local/ultimo-error.txt`; míralo solo si tienes que arreglar la instalación.
+2. Mira el vídeo antes de elegir. Ejecuta `node "${CLAUDE_SKILL_DIR}/efectos.mjs" revisar "/ruta/mi vídeo.mp4"` y abre con la herramienta Read la imagen cuya ruta imprime (seis instantes, de izquierda a derecha y de arriba abajo). Fíjate en dónde está la cara, cuánto aire queda y en qué momento la persona se mueve menos. La persona no toca archivos: el momento, el texto y la posición los decides tú.
+3. Elige un texto corto. Consulta `efectos/<alias>/params.json` (para seguir, `efectos/seguir/params.json`). Si hace falta personalizar, crea un JSON UTF-8 temporal solo con los cambios, sin editar la plantilla. Sustituye listas completas. Por ejemplo, `{"palabra":"¡HOLA!","entrada":1.5,"duracion":2,"color":"#FFC740"}`. Los tiempos son segundos. Sin ajustes, el efecto entra al principio (congelar hacia 1,25 s) y dura hasta el final; en foco, detras, cifras y orbita, como mucho 60 s. Si el vídeo dura más de un minuto y la persona no ha dicho qué parte quiere, pregúntaselo en una frase antes de empezar. Si se indica un tramo, antes y después se ve el vídeo en movimiento. Elige un tramo que quepa en el vídeo.
+4. Para foco, detras, cifras y orbita, avisa de que separar la silueta puede tardar más que reproducir el vídeo. Comunica la estimación que imprime el proceso. Windows intenta DirectML y vuelve a CPU si no puede. Mac usa CPU. Para forzar CPU usa `{"motor":"cpu"}`.
+5. Ejecuta `node "${CLAUDE_SKILL_DIR}/efectos.mjs" foco "/ruta/mi vídeo.mp4"`, sustituyendo efecto y ruta. Pasa el JSON opcional como tercer argumento. Usa argumentos literales y rutas absolutas entrecomilladas. Elimina solo el JSON temporal que hayas creado. No conviertas el vídeo antes: el script acepta lo que sale de un móvil o de una captura de pantalla. Los vídeos largos o en 4K tardan minutos, así que lanza la orden en segundo plano o con un plazo de al menos 10 minutos. El MP4 solo aparece cuando está terminado.
+6. **Mira el resultado antes de entregarlo. Es obligatorio.** El script imprime `Revisión (segundos …): /ruta/imagen.jpg`. Ábrela con Read y comprueba, instante por instante:
+   - ningún rótulo tapa los ojos ni la boca de nadie;
+   - todo el texto se lee entero y queda dentro del encuadre;
+   - en foco, todas las personas de delante siguen iluminadas y no hay manchas claras en el fondo;
+   - en detras y cifras, la persona no corta ninguna letra ni número.
+
+   Si algo falla, corrige y repite: otro momento, un texto más corto u otra posición. Lee también las líneas que empiezan por `AVISO`. Como mucho dos repeticiones; si sigue mal, entrega la mejor copia y di en una frase qué queda mal. Borra las copias descartadas que hayas creado tú. Si no puedes abrir imágenes, dilo: no des el resultado por revisado.
+7. Entrega la ruta del MP4 que imprimió el script, di en una frase qué has visto en la revisión y transmite los avisos que sigan valiendo. Se guarda junto al original como `mi vídeo-foco.mp4`, `mi vídeo-foco-2.mp4`, etc. Nunca borres el original. Si falla, el script imprime una frase que dice qué hacer: repítesela a la persona. El detalle técnico queda en `.local/ultimo-error.txt`; míralo solo si tienes que arreglar la instalación.
+
+## Texto corto y cara libre
+
+Los textos largos se encogen para caber y se leen peor. Como orientación: títulos de hasta 25 letras, cada elemento de una lista hasta 20, cada valor de cifras hasta 4 cifras o signos, la cuenta de seguir hasta 16.
+
+- **detras**: como mucho tres palabras a la vez. El script mira la silueta y coloca el texto donde se lea, sube o lo parte en dos líneas. Una palabra de nueve letras o más sale sola, y una frase de más de tres palabras sale por tandas. Si detrás no hay sitio, lo pone delante, abajo, y avisa; para que quede detrás, elige un momento con más aire sobre la cabeza.
+- **cifras**: las tarjetas van detrás si se leen; si no, delante, abajo.
+- **orbita**: las fotos rodean a la persona y algunas pasan por delante del cuello o el pecho. En un primerísimo plano, elige otro momento u otro efecto.
+- **El resto** (cristal, lista, linea-tiempo, titulares, interruptores, congelar, clasificacion, grafico, barrido, seguir) coloca su rótulo en la mitad de abajo en vertical. En horizontal, cristal va a los lados. Si tapa la cara, añade `desplazamiento` al JSON: baja el rótulo si sube el número y lo sube si baja, sobre un alto de 1920. Parte del valor de `params.json` (0 si no está) y muévelo de 150 en 150.

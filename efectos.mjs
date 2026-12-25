@@ -1,7 +1,9 @@
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {abrirChrome,Aviso,codificar,explicar,fotograma,fotogramas,leer,raiz,sondear} from './motor.mjs'
+import {colocar,hoja,medida} from './mirar.mjs'
 
 export const alias={
   cristal:'glass-widgets',lista:'todo','linea-tiempo':'timeline',titulares:'match-cut',
@@ -13,7 +15,7 @@ export const conRecorte=['foco','detras','cifras','orbita']
 // Separar la silueta cuesta mucho: sin duración pedida, como mucho un minuto.
 export const TOPE=60
 
-async function preparar(browser,dir,p,W,H,total,clip) {
+export async function preparar(browser,dir,p,W,H,total,clip) {
   const page=await browser.newPage()
   const fuente=archivo=>fs.readFileSync(path.join(raiz,'node_modules',archivo)).toString('base64')
   const html=leer('base.html').replaceAll('@W@',W).replaceAll('@H@',H).replaceAll('@D@',total)
@@ -45,6 +47,14 @@ async function preparar(browser,dir,p,W,H,total,clip) {
   return page
 }
 
+// La hoja va al temporal del sistema: junto al vídeo solo queda el MP4.
+function revisar(video,desde,hasta) {
+  if(!video) throw new Aviso('Falta el vídeo: escribe node efectos.mjs revisar "ruta del vídeo".')
+  const imagen=path.join(os.tmpdir(),'efectos-revision-'+process.pid+'-'+Date.now()+'.jpg')
+  const tiempos=hoja(path.resolve(video),imagen,desde,hasta)
+  console.log('Revisión (segundos '+tiempos.join(', ')+'): '+imagen)
+}
+
 export async function render(nombre,entrada,params={}) {
   const key=Object.keys(alias).find(k=>nombre===k || alias[k]===nombre)
   if(!key) throw new Aviso('Elige uno de estos efectos: '+Object.keys(alias).join(', ')+'.')
@@ -69,6 +79,7 @@ export async function render(nombre,entrada,params={}) {
     if(Array.isArray(v)&&(!Array.isArray(p[k])||p[k].length!==v.length))
       throw new Aviso('En «'+k+'» hacen falta exactamente '+v.length+' valores.')
   }
+  if(key==='detras'&&!String(p.palabra).trim()) throw new Aviso('Escribe la palabra que va detrás.')
   // Se escribe con otro nombre y solo se renombra al acabar: nunca queda un MP4 a medias.
   const base=path.join(carpeta,name+'-'+key), parcial=base+'.sin-terminar-'+process.pid+'.mp4'
   try { fs.closeSync(fs.openSync(parcial,'wx')); fs.rmSync(parcial) }
@@ -85,6 +96,7 @@ export async function render(nombre,entrada,params={}) {
   try {
     const page=await preparar(browser,dir,p,W,H,total,clip)
     if(recorta) red=await (await import('./recorte.mjs')).recortador(p.motor)
+    if(key==='detras'||key==='cifras') await colocar(key,page,red,p,clip,info)
     async function* imagenes(){
       let i=0, activos=0, desde
       for await(const jpg of fotogramas(clip,info)){
@@ -106,6 +118,8 @@ export async function render(nombre,entrada,params={}) {
         throw new Aviso('El vídeo está incompleto o dañado: vuelve a copiarlo desde el móvil o expórtalo de nuevo.')
     }
     await codificar(parcial,tasa,imagenes(),clip)
+    if(key==='detras') await medida(page)
+    for(const aviso of await page.evaluate(()=>[...avisos])) console.log('AVISO: '+aviso)
     destino=base+'.mp4'
     for(let n=2;fs.existsSync(destino);n++) destino=base+'-'+n+'.mp4'
     fs.renameSync(parcial,destino)
@@ -116,6 +130,11 @@ export async function render(nombre,entrada,params={}) {
     await browser.close()
   }
   console.log(destino+' ('+((Date.now()-inicio)/1000).toFixed(1)+' s)')
+  // El MP4 ya está hecho: si falla la imagen de revisión no se pierde.
+  try {
+    revisar(destino,p.entrada,p.entrada+p.duracion)
+    console.log('Abre esa imagen y mírala antes de entregar.')
+  } catch(e) { console.log('AVISO: no pude crear la imagen de revisión. Ejecuta node efectos.mjs revisar con el MP4.') }
   return destino
 }
 
@@ -126,6 +145,9 @@ function ajustes(archivo) {
 
 if(process.argv[1]===fileURLToPath(import.meta.url)){
   const [nombre,clip,json]=process.argv.slice(2)
-  try { await render(nombre,clip,json?ajustes(json):{}) }
+  try {
+    if(nombre==='revisar') revisar(clip)
+    else await render(nombre,clip,json?ajustes(json):{})
+  }
   catch(e) { console.error(explicar(e)); process.exitCode=1 }
 }
