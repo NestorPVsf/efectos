@@ -5,7 +5,7 @@ import path from 'node:path'
 import {execFileSync,spawn,spawnSync} from 'node:child_process'
 import {pathToFileURL} from 'node:url'
 import {render} from '../efectos.mjs'
-import {abrirChrome,codificar,ff,fotogramas,leer,pistas,PLAZOS,raiz} from '../motor.mjs'
+import {abrirChrome,codificar,ff,fotogramas,leer,pistas,PLAZOS,raiz,sondear} from '../motor.mjs'
 
 const salida=path.join(import.meta.dirname,'salidas')
 fs.mkdirSync(salida,{recursive:true})
@@ -29,8 +29,9 @@ const distancia=(a,b)=>{ assert.equal(a.length,b.length); return a.reduce((s,x,i
 
 // Segundo en que aparece el primer fotograma claro y el primer sonido fuerte.
 function cuando(f,pixeles,fps) {
-  const imagen=ff('-i',f,'-map','0:v:0','-vsync','0','-pix_fmt','gray','-f','rawvideo','pipe:1')
-  const sonido=ff('-i',f,'-map','0:a:0','-ac','1','-ar','8000','-f','s16le','pipe:1')
+  // Contando desde el segundo 0 del archivo: sin esto, un sonido que empieza tarde parece puntual.
+  const imagen=ff('-i',f,'-map','0:v:0','-vf','fps='+fps+':start_time=0','-pix_fmt','gray','-f','rawvideo','pipe:1')
+  const sonido=ff('-i',f,'-map','0:a:0','-af','aresample=async=1:first_pts=0','-ac','1','-ar','8000','-f','s16le','pipe:1')
   let i=0,j=0
   while(i*pixeles<imagen.length && media(imagen.subarray(i*pixeles,(i+1)*pixeles))<200) i++
   while(2*j<sonido.length && Math.abs(sonido.readInt16LE(2*j))<8000) j++
@@ -221,8 +222,11 @@ casos['una lista disfrazada de vídeo no hace leer otros archivos']=async()=>{
   fs.writeFileSync(en('lista.mp4'),'ffconcat version 1.0\nfile ajeno.mp4\n')
   crear('trozo.mkv',...imagen(96,96,10,1),...h264)
   fs.writeFileSync(en('emision.mp4'),'#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXTINF:1,\ntrozo.mkv\n#EXT-X-ENDLIST\n')
-  falla(/expórtalo/,'lista',en('lista.mp4'))
-  falla(/expórtalo/,'lista',en('emision.mp4'))
+  // Se rechaza al abrirlo, antes de leer nada de lo que la lista nombra.
+  for(const n of ['lista.mp4','emision.mp4']){
+    assert.throws(()=>sondear(en(n)),/No puedo abrir/)
+    falla(/No puedo abrir/,'lista',en(n))
+  }
 }
 
 casos['dos órdenes a la vez no se pisan']=async()=>{
