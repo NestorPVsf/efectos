@@ -34,7 +34,7 @@ export const ff = (...args) => execFileSync(binario('ffmpeg'), ['-v','error','-y
 const sonda = (file,extra,...args) => execFileSync(binario('ffprobe'),['-v','error',...args,file],callado(extra)).toString()
 // ponytail: recorrer o reescribir un archivo entero tarda según su tamaño; se supone que avanza al
 // menos a 500 KB/s. Un disco más lento pediría vigilar el avance real desde otro proceso.
-const holgura = file => { try { return fs.statSync(file).size/500 } catch { return 0 } }
+const holgura = file => { try { return Math.ceil(fs.statSync(file).size/500) } catch { return 0 } }
 export const pistas = file => JSON.parse(sonda(file,{},'-show_streams','-of','json')).streams
 
 const razon = s => { const [n,d]=String(s||'').split('/').map(Number); return n/(d??1) || 0 }
@@ -59,7 +59,7 @@ function analizar(clip) {
     catch (e) {
       throw new Aviso(e.code==='ETIMEDOUT'
         ? 'El vídeo tarda demasiado en leerse: cópialo a una carpeta de tu equipo y repite.'
-        : 'No puedo abrir ese archivo como vídeo: vuelve a copiarlo desde el móvil o expórtalo como MP4.',e.stderr)
+        : 'No puedo abrir ese archivo como vídeo: vuelve a copiarlo desde el móvil o expórtalo como MP4.',e.stderr||e.stack)
     }
   }
   const datos=JSON.parse(leerDatos({},'-show_streams','-show_format','-of','json'))
