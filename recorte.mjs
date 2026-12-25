@@ -83,7 +83,13 @@ export function limpiar(alfa,w,h,previa) {
   const mayor=Math.max(0,...piezas.map(p=>p.area))
   // Una mano que entra por el borde se queda aunque sea pequeña. El margen entre
   // 10 % y 18 % evita que una pieza aparezca y desaparezca entre fotogramas.
-  const queda=piezas.map(p=>p.firme>0 && (p.area>=mayor*(p.antes>p.area/2?.1:.18) || (p.borde&&p.area>=n*.003)))
+  const queda=piezas.map(p=>{
+    if(!p.firme) return false
+    const estaba=p.antes>p.area/2
+    if(p.area>=mayor*(estaba?.1:.18) || (p.borde&&p.area>=n*.003)) return true
+    // Alguien más al fondo: ocupa algo y el modelo lo ve con seguridad. Una mancha se queda a medias.
+    return p.area>=n*.01 && p.firme>=p.area*(estaba?.5:.7)
+  })
   const conservada=new Uint8Array(n), cerca=new Uint8Array(n)
   let fin=0, desde=0
   for(let i=0;i<n;i++) if(zona[i]&&queda[zona[i]-1]) { conservada[i]=1; cerca[i]=255; cola[fin++]=i }
