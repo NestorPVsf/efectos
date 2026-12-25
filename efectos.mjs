@@ -80,8 +80,6 @@ export async function render(nombre,entrada,params={}) {
   if(recorta) console.log('Voy a separar la silueta en '+activosTotales+' fotogramas. Estimaré el tiempo al empezar.')
   const browser=await abrirChrome()
   let red,destino
-  const interrumpido=()=>{ fs.rmSync(parcial,{force:true}); process.exit(130) }
-  process.once('SIGINT',interrumpido).once('SIGTERM',interrumpido)
   try {
     const page=await preparar(browser,dir,p,W,H,total,clip)
     if(recorta) red=await (await import('./recorte.mjs')).recortador(p.motor)
@@ -110,7 +108,6 @@ export async function render(nombre,entrada,params={}) {
     for(let n=2;fs.existsSync(destino);n++) destino=base+'-'+n+'.mp4'
     fs.renameSync(parcial,destino)
   } finally {
-    process.off('SIGINT',interrumpido).off('SIGTERM',interrumpido)
     fs.rmSync(parcial,{force:true})
     await red?.cerrar()
     await browser.close()
