@@ -19,11 +19,11 @@ import {clip} from './clip.mjs'
   caja(150,92,162,100)                      // una mano que entra por abajo
   caja(150,50,170,65,90)                    // velo suelto
   caja(145,15,165,35)                       // otra persona, pequeña pero segura
-  caja(5,5,25,30,180)                       // mancha del mismo tamaño, a medias
+  caja(100,2,120,25,180)                    // mancha del mismo tamaño, a medias
   limpiar(alfa,w,h)
   assert.equal(en(40,60),255);assert.equal(en(110,60),255,'Falta la segunda persona')
   assert.equal(en(155,96),255,'Falta la mano')
-  assert.equal(en(155,25),255,'Falta la persona pequeña');assert.equal(en(15,17),0,'Queda una mancha a medias')
+  assert.equal(en(155,25),255,'Falta la persona pequeña');assert.equal(en(110,12),0,'Queda una mancha a medias')
   assert.equal(en(175,27),0,'Queda un punto suelto');assert.equal(en(160,57),0,'Queda un velo')
   console.log('OK recorte limpio')
 }
