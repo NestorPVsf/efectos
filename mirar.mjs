@@ -52,7 +52,7 @@ export async function colocar(key,page,red,p,clip,info) {
     console.log(r.delante
       ? 'AVISO: «'+r.texto+'» no cabe detrás sin que la persona lo tape. Va delante, abajo. Para que quede detrás, usa otro momento o un texto más corto.'
       : r.solapa ? '«'+r.texto+'» colocado detrás.'
-      : 'AVISO: «'+r.texto+'» se lee entero, pero la persona no llega a taparlo y no parece que esté detrás. Prueba un momento en el que esté quieta y con aire por encima, o un texto más corto.')
+      : 'AVISO: «'+r.texto+'» se lee entero, pero la persona casi no llega a taparlo y no parece que esté detrás. Prueba un momento en el que esté quieta y con aire por encima de la cabeza, o un texto más corto.')
   }
   return grupos.length
 }

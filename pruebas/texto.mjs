@@ -137,6 +137,29 @@ try {
     await page.close()
   }
 
+  // Si la persona solo asoma en un instante, no se da por colocado detrás.
+  {
+    const p={entrada:0,duracion:3,fps:10,color:'#FFBD54',palabra:'HOLA'}
+    const page=await preparar(browser,'efectos/text-behind',p,1080,1920,3)
+    await page.addScriptTag({path:path.join(raiz,'texto.js')})
+    const [quieta,asoma]=await page.evaluate(()=>{
+      const cabeza=y=>{
+        mask.clearRect(0,0,w,h);mask.fillStyle='#000'
+        mask.beginPath();mask.ellipse(w/2,y*h,60,80,0,0,7);mask.fill()
+        mask.fillRect(w/2-60,y*h,120,h)
+        const m=mask.getImageData(0,0,w,h).data, alfa=new Uint8Array(w*h)
+        for(let j=0;j<w*h;j++) alfa[j]=m[4*j+3]
+        return alfa.toBase64()
+      }
+      const alta=cabeza(.42), baja=cabeza(.6)
+      return [colocarTexto(['HOLA'],[alta,alta,alta]),colocarTexto(['HOLA'],[alta,baja,baja,baja,baja])]
+    })
+    assert.equal(quieta.solapa,true,'Quieta y con aire, debe taparlo')
+    assert.equal(asoma.solapa,false,'Da por detrás un texto que casi nunca se tapa')
+    await page.close()
+    console.log('OK solo es «detrás» si se tapa casi siempre')
+  }
+
   // «cifras»: un rótulo tapado cuenta aunque sea una parte mínima de la tarjeta.
   {
     const p={...JSON.parse(fs.readFileSync(path.join(raiz,'efectos/over-the-shoulder/params.json'))),entrada:0,duracion:3,fps:10}

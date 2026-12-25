@@ -113,6 +113,10 @@ function cabeza(silueta){
   return {x:n?suma/n*W/w:W/2,y:n?y0*H/h:H}
 }
 
+const mediana=(cada,k)=>cada.map(t=>t[k]).sort((a,b)=>a-b)[cada.length>>1]
+// En la mitad de los instantes o más, la persona tapa lo bastante para que se note.
+const casiSiempre=cada=>mediana(cada,'letra')>=MIN_LETRA&&mediana(cada,'total')>=MIN_TOTAL
+
 // Grande, centrado en la persona y mordido por abajo. Devuelve null si así no cabe.
 function detrasDeLaPersona(opciones,mayor,mascaras,silueta){
   const margen=W*.035, minimo=Math.min(W,H)*.08, {x:persona,y:cima}=cabeza(silueta), medio=mascaras[mascaras.length>>1]
@@ -139,10 +143,8 @@ function detrasDeLaPersona(opciones,mayor,mascaras,silueta){
         if(max('letra')>MAX_LETRA||max('total')>MAX_TOTAL||max('arriba')>MAX_ARRIBA) continue
         if(max('letra')<MIN_LETRA||max('total')<MIN_TOTAL) continue
         // Mejor si se tapa algo casi siempre, no solo en el instante en que la persona se asoma.
-        const mediana=k=>cada.map(t=>t[k]).sort((a,b)=>a-b)[cada.length>>1]
-        const total=mediana('total'), siempre=mediana('letra')>=MIN_LETRA&&total>=MIN_TOTAL
-        const valor=centrado+Math.min(total,.04)+(siempre?.25:0)
-        if(valor>nota){nota=valor;mejor={...g,delante:false,solapa:true,tapado:{letra:max('letra'),total:max('total')}}}
+        const valor=centrado+Math.min(mediana(cada,'total'),.04)+(casiSiempre(cada)?.25:0)
+        if(valor>nota){nota=valor;mejor={...g,delante:false,tapado:{letra:max('letra'),total:max('total')}}}
       }
     }
   }
@@ -167,8 +169,8 @@ function dondeSeLea(opciones,silueta){
       if(grueso.letra>MAX_LETRA||grueso.total>MAX_TOTAL) continue
       const t=tapado(silueta,g)
       if(t.letra>MAX_LETRA||t.total>MAX_TOTAL) continue
-      const solapa=t.total>.008, valor=sinSolape+(solapa?.15:0)
-      if(valor>nota){nota=valor;mejor={...g,delante:false,solapa,tapado:t}}
+      const valor=sinSolape+(t.total>.008?.15:0)
+      if(valor>nota){nota=valor;mejor={...g,delante:false,tapado:t}}
     }
   }
   return mejor
@@ -190,8 +192,10 @@ function colocarTexto(palabras,alfas){
     // No hay sitio detrás: delante y abajo, que es donde menos tapa una cara.
     const o=opciones.reduce((a,b)=>b.size>a.size?b:a)
     const b=bloque(o.textos,Math.min(o.size,corto*.26))
-    mejor={...situar(b,W/2,Math.min(H*.95-b.alto,H*(apaisado?.76:.72)-b.alto/2)),delante:true,solapa:false,tapado:{letra:0,total:0}}
+    mejor={...situar(b,W/2,Math.min(H*.95-b.alto,H*(apaisado?.76:.72)-b.alto/2)),delante:true,tapado:{letra:0,total:0}}
   }
+  // Solo parece detrás si la persona lo tapa casi siempre, no en un instante suelto.
+  mejor.solapa=!mejor.delante&&casiSiempre(mascaras.map(m=>tapado(m,mejor)))
   plan.push(mejor)
   return {texto,delante:mejor.delante,solapa:mejor.solapa,letra:mejor.tapado.letra}
 }
