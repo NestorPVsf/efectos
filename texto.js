@@ -6,6 +6,8 @@
 const MAX_LETRA=.12, MAX_TOTAL=.06, MAX_ARRIBA=.02
 // Y lo mínimo que tiene que tapar para que parezca que está detrás.
 const MIN_LETRA=.06, MIN_TOTAL=.01
+// Cuánto puede sumar un sitio al valor de su tamaño.
+const EXTRA=.29
 const probeta=lienzo(8,8), glifos=new Map()
 let plan=[], actual=null, peor={letra:0,total:0,t:0,hay:false}
 const fuente=px=>'900 '+px+'px Any', fuenteRotulo=px=>'700 '+px+'px Inter'
@@ -97,8 +99,8 @@ function situar(b,cx,top){
 const escalado=(g,k)=>({size:g.size*k,lineas:g.lineas.map(l=>({
   x:g.cx+(l.x-g.cx)*k,y:g.cy+(l.y-g.cy)*k,letras:l.letras.map(([signo,dx])=>[signo,dx*k])}))})
 
-// Dónde está la persona: el centro de su parte de arriba, en píxeles del vídeo.
-function centro(silueta){
+// Dónde está la persona: el centro de su parte de arriba y la altura a la que empieza.
+function cabeza(silueta){
   let y0=0
   for(;y0<h;y0++){
     let n=0
@@ -108,24 +110,26 @@ function centro(silueta){
   let suma=0,n=0
   for(let y=y0;y<Math.min(h,y0+h*.15);y++)
     for(let x=0;x<w;x++) if(silueta[y*w+x]>127){suma+=x;n++}
-  return n?suma/n*W/w:W/2
+  return {x:n?suma/n*W/w:W/2,y:n?y0*H/h:H}
 }
 
 // Grande, centrado en la persona y mordido por abajo. Devuelve null si así no cabe.
 function detrasDeLaPersona(opciones,mayor,mascaras,silueta){
-  const margen=W*.035, minimo=Math.min(W,H)*.08, persona=centro(silueta), medio=mascaras[mascaras.length>>1]
+  const margen=W*.035, minimo=Math.min(W,H)*.08, {x:persona,y:cima}=cabeza(silueta), medio=mascaras[mascaras.length>>1]
   let mejor=null,nota=-Infinity
   for(const factor of [1,.93,.86,.8,.74,.68,.62,.56]) for(const o of opciones){
     const size=o.size*factor
     if(size<minimo) continue
     const b=bloque(o.textos,size), suelta=o.textos.length>1&&o.textos.some(t=>t.length<3)
     const base=size/mayor-.04*(o.textos.length-1)-(suelta?.1:0)
-    if(base+.04<=nota) continue
+    if(base+EXTRA<=nota) continue
+    // La franja en la que la cabeza muerde es estrecha: el paso va con el tamaño de la letra.
+    const paso=Math.max(W/w,size*.02), primero=Math.max(H*.02,cima-b.alto)
     const sitios=new Set([0,-.07,.07,-.15,.15].map(d=>Math.min(W-margen-b.ancho/2,Math.max(margen+b.ancho/2,persona+d*W))))
     for(const cx of sitios){
       const centrado=base-.6*Math.abs(cx-persona)/W
-      if(centrado+.04<=nota) continue
-      for(let top=H*.02;top<=H*.96-b.alto;top+=H*.008){
+      if(centrado+EXTRA<=nota) continue
+      for(let top=primero;top<=H*.96-b.alto;top+=paso){
         const g=situar(b,cx,top), grueso=tapado(medio,g,3)
         // Al bajar solo se tapa más.
         if(grueso.total>.3) break
@@ -133,11 +137,11 @@ function detrasDeLaPersona(opciones,mayor,mascaras,silueta){
         const cada=mascaras.map(m=>tapado(m,g))
         const max=k=>Math.max(...cada.map(t=>t[k]))
         if(max('letra')>MAX_LETRA||max('total')>MAX_TOTAL||max('arriba')>MAX_ARRIBA) continue
-        // Tiene que taparse algo casi siempre, no solo en el instante en que se asoma.
+        if(max('letra')<MIN_LETRA||max('total')<MIN_TOTAL) continue
+        // Mejor si se tapa algo casi siempre, no solo en el instante en que la persona se asoma.
         const mediana=k=>cada.map(t=>t[k]).sort((a,b)=>a-b)[cada.length>>1]
-        const letra=mediana('letra'), total=mediana('total')
-        if(letra<MIN_LETRA||total<MIN_TOTAL) continue
-        const valor=centrado+Math.min(total,.04)
+        const total=mediana('total'), siempre=mediana('letra')>=MIN_LETRA&&total>=MIN_TOTAL
+        const valor=centrado+Math.min(total,.04)+(siempre?.25:0)
         if(valor>nota){nota=valor;mejor={...g,delante:false,solapa:true,tapado:{letra:max('letra'),total:max('total')}}}
       }
     }

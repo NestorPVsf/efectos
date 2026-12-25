@@ -86,9 +86,11 @@ try {
           const libre=pinta(cuadro,new Uint8Array(w*h))
           let fuera=0
           c.font=fuente(g.size)
+          c.textBaseline='alphabetic'
           const cajas=g.lineas.flatMap(l=>l.letras.map(([signo,dx])=>{
-            const x0=Math.floor(l.x+dx),x1=Math.ceil(l.x+dx+c.measureText(signo).width)
-            if(x0<0||x1>W||l.y-g.size<-g.size*.25||l.y>H) fuera++
+            const m=c.measureText(signo)
+            const x0=Math.floor(l.x+dx),x1=Math.ceil(l.x+dx+m.width)
+            if(x0<0||x1>W||l.y-m.actualBoundingBoxAscent<0||l.y>H) fuera++
             return [x0,x1,l.y]
           }))
           const medidas=alfas.map(alfa=>{
@@ -123,10 +125,12 @@ try {
         // Con aire sobre la cabeza tiene que quedar detrás: la persona tapa algo de verdad,
         // el texto es grande y va centrado en ella.
         if(g.delante) fallos.push('Debería ir detrás: '+donde)
-        if(g.tapaLetra<.04||g.tapaTotal<.006) fallos.push('No parece detrás: '+donde)
+        // Con la persona en movimiento, una palabra larga y baja solo puede rozarse a ratos.
+        const corta=g.texto.replace(/[^\p{L}\p{N}]/gu,'').length<=6&&g.palabras===1
+        const siempre=instantes.length===1||corta
+        if((siempre?g.tapaLetra:g.letra)<.04||(siempre?g.tapaTotal:g.total)<.006) fallos.push('No parece detrás: '+donde)
         if(g.descentrado>.16) fallos.push('No está centrado en la persona: '+donde)
         if(!g.delante&&g.entrando>=1) fallos.push('La entrada se mide sin reducir: '+donde)
-        const corta=g.texto.replace(/[^\p{L}\p{N}]/gu,'').length<=6&&g.palabras===1
         if(corta&&(W<H?g.ancho<.72:g.alto<.2)) fallos.push('Palabra corta demasiado pequeña: '+donde)
       }
     }
