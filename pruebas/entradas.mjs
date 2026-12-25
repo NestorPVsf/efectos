@@ -2,9 +2,10 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import {spawnSync} from 'node:child_process'
+import {execFileSync,spawn,spawnSync} from 'node:child_process'
+import {pathToFileURL} from 'node:url'
 import {render} from '../efectos.mjs'
-import {ff,pistas,raiz} from '../motor.mjs'
+import {abrirChrome,codificar,ff,fotogramas,leer,pistas,PLAZOS,raiz} from '../motor.mjs'
 
 const salida=path.join(import.meta.dirname,'salidas')
 fs.mkdirSync(salida,{recursive:true})
@@ -25,6 +26,16 @@ const huella=f=>ff('-i',f,'-map','0:a:0','-c:a','copy','-f','hash','-hash','sha2
 const gris=(f,t)=>ff('-ss',String(t),'-i',f,'-map','0:v:0','-frames:v','1','-pix_fmt','gray','-f','rawvideo','pipe:1')
 const media=b=>b.reduce((a,x)=>a+x,0)/b.length
 const distancia=(a,b)=>{ assert.equal(a.length,b.length); return a.reduce((s,x,i)=>s+Math.abs(x-b[i]),0)/a.length }
+
+// Segundo en que aparece el primer fotograma claro y el primer sonido fuerte.
+function cuando(f,pixeles,fps) {
+  const imagen=ff('-i',f,'-map','0:v:0','-vsync','0','-pix_fmt','gray','-f','rawvideo','pipe:1')
+  const sonido=ff('-i',f,'-map','0:a:0','-ac','1','-ar','8000','-f','s16le','pipe:1')
+  let i=0,j=0
+  while(i*pixeles<imagen.length && media(imagen.subarray(i*pixeles,(i+1)*pixeles))<200) i++
+  while(2*j<sonido.length && Math.abs(sonido.readInt16LE(2*j))<8000) j++
+  return {destello:i/fps,pitido:j/8000}
+}
 
 // Todo MP4 entregado: se decodifica entero sin errores y tiene las medidas, fotogramas y sonido esperados.
 function revisar(mp4,{ancho,alto,segundos,fps,audio='aac'}) {
@@ -105,15 +116,28 @@ for(const [grados,[a,b,c,d],zona] of [[90,[0,1,-1,0],[80,16]],[180,[-1,0,0,-1],[
 }
 
 casos['ritmo variable sin desfase de audio']=async()=>{
-  // Un destello en el segundo 2; el tramo central solo tiene un fotograma de cada tres.
-  const f=crear('variable.mp4',...lavfi('color=black:size=96x96:rate=30:duration=4'),...tono(4),
+  // Destello y pitido a la vez en el segundo 2; el tramo central solo tiene un fotograma de cada tres.
+  const f=crear('variable.mp4',...lavfi('color=black:size=96x96:rate=30:duration=4'),
+    ...lavfi("aevalsrc='if(between(t,2,2.2),sin(2*PI*880*t),0)':s=48000:d=4"),
     '-vf',"drawbox=x=0:y=0:w=96:h=96:color=white:t=fill:enable='between(t,1.99,2.19)',select='lt(t,1)+gt(t,3)+not(mod(n,3))'",
     '-vsync','vfr',...h264,'-c:a','aac')
   assert.notEqual(video(f).avg_frame_rate,video(f).r_frame_rate,'La prueba no tiene ritmo variable')
   const r=await render('lista',f,{entrada:3,duracion:.5})
   revisar(r,{ancho:96,alto:96,segundos:4,fps:30})
-  assert(media(gris(r,1.9))<40,'El destello se adelanta')
-  assert(media(gris(r,2.05))>200,'El destello no está en el segundo 2')
+  const {destello,pitido}=cuando(r,96*96,30)
+  assert(Math.abs(destello-2)<.07,'El destello está en el segundo '+destello)
+  assert(Math.abs(pitido-destello)<.07,'Imagen y sonido desfasados: '+destello+' y '+pitido)
+}
+
+casos['WebM con la imagen retrasada respecto al sonido']=async()=>{
+  // La imagen empieza en el segundo 2 y la etiqueta DURATION dice 4: es el final, no lo que dura.
+  const f=crear('retrasada.webm','-itsoffset','2',...lavfi('color=white:size=96x96:rate=25:duration=2'),
+    ...lavfi("aevalsrc='if(between(t,3,3.2),sin(2*PI*880*t),0)':s=48000:d=4"),'-c:v','libvpx','-deadline','realtime','-c:a','libopus')
+  assert(Number(video(f).start_time)>1.9,'La imagen no va retrasada')
+  const r=await render('lista',f,{entrada:3.5,duracion:.3})
+  revisar(r,{ancho:96,alto:96,segundos:4,fps:25})
+  assert.equal(Number(video(r).nb_frames),100)
+  assert(Math.abs(cuando(r,96*96,25).pitido-3)<.07,'El sonido se movió')
 }
 
 for(const [nombre,archivo,codecs] of [
@@ -181,7 +205,136 @@ function falla(dice,...args) {
   assert.match(lineas[0],dice)
   assert.doesNotMatch(r.stdout+r.stderr,/Error:|^\s+at |ffmpeg|moov/mi)
   assert.deepEqual(fs.readdirSync(carpeta),antes,'Quedó un archivo a medias')
+  assert.deepEqual(provisionales(),[])
 }
+casos['ajustes de color que no son números']=async()=>{
+  const bueno=crear('color.mp4',...imagen(96,96,10,1),...h264)
+  for(const [efecto,clave,valor] of [['barrido','brillo','1.2'],['barrido','contraste',null],['barrido','saturacion','x'],
+    ['foco','oscuridad','0.5'],['grafico','valores',[1,'2',3,4]]]){
+    fs.writeFileSync(en('color.json'),JSON.stringify({[clave]:valor}))
+    falla(new RegExp('«'+clave+'»'),efecto,bueno,en('color.json'))
+  }
+}
+
+casos['una lista disfrazada de vídeo no hace leer otros archivos']=async()=>{
+  crear('ajeno.mp4',...imagen(96,96,10,1),...h264)
+  fs.writeFileSync(en('lista.mp4'),'ffconcat version 1.0\nfile ajeno.mp4\n')
+  crear('trozo.mkv',...imagen(96,96,10,1),...h264)
+  fs.writeFileSync(en('emision.mp4'),'#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXTINF:1,\ntrozo.mkv\n#EXT-X-ENDLIST\n')
+  falla(/expórtalo/,'lista',en('lista.mp4'))
+  falla(/expórtalo/,'lista',en('emision.mp4'))
+}
+
+casos['dos órdenes a la vez no se pisan']=async()=>{
+  const f=crear('doble.mp4',...imagen(96,96,10,2),...h264)
+  fs.writeFileSync(en('doble-lista.mp4'),'de antes')
+  const hechos=await Promise.all([render('lista',f,breve),render('lista',f,breve)])
+  assert.deepEqual(hechos.map(r=>path.basename(r)).sort(),['doble-lista-2.mp4','doble-lista-3.mp4'])
+  assert.equal(fs.readFileSync(en('doble-lista.mp4'),'utf8'),'de antes','Se pisó un archivo que ya estaba')
+  for(const r of hechos) revisar(r,{ancho:96,alto:96,segundos:2,fps:10,audio:null})
+}
+
+const espera=ms=>new Promise(ok=>setTimeout(ok,ms))
+const provisionales=()=>fs.readdirSync(carpeta).filter(n=>n.includes('sin-terminar'))
+casos['cerrar de golpe: la siguiente orden recoge lo que quedó']=async()=>{
+  const f=crear('golpe.mp4',...imagen(96,96,10,30),...h264)
+  const hijo=spawn(process.execPath,[path.join(raiz,'efectos.mjs'),'lista',f],{stdio:'ignore'})
+  const fin=new Promise(ok=>hijo.on('close',ok))
+  const guardando=()=>provisionales().some(n=>fs.existsSync(path.join(carpeta,n,'video.mp4')))
+  for(let n=0;n<1200 && !guardando();n++) await espera(50)
+  assert(guardando(),'No llegó a guardar nada')
+  hijo.kill('SIGKILL') // En Windows es terminar el proceso desde fuera.
+  await fin
+  assert(!fs.existsSync(en('golpe-lista.mp4')),'Quedó un MP4 publicado a medias')
+  await espera(3000) // El FFmpeg huérfano ve cerrada su entrada y sale.
+  await render('lista',f,breve)
+  assert.deepEqual(provisionales(),[])
+}
+
+casos['cortar la orden mientras se guarda no deja nada']=async()=>{
+  // El mismo camino que Ctrl+C: salir del proceso con FFmpeg todavía escribiendo.
+  const temporal=fs.mkdtempSync(en('corte.sin-terminar-'))
+  const guion=`const {codificar,ff}=await import(process.argv[1])
+    const jpg=ff('-f','lavfi','-i','testsrc2=size=640x360','-frames:v','1','-f','image2pipe','-c:v','mjpeg','pipe:1')
+    async function* cuadros(){ for(let i=0;i<60;i++) yield jpg
+      await new Promise(ok=>setTimeout(ok,2000)); process.exit(130) }
+    await codificar(process.argv[2]+'/video.mp4','30',cuadros(),undefined,process.argv[2])`
+  const r=spawnSync(process.execPath,['--input-type=module','-e',guion,pathToFileURL(path.join(raiz,'motor.mjs')).href,temporal],
+    {encoding:'utf8',timeout:60000})
+  assert.equal(r.status,130,r.stderr)
+  assert(!fs.existsSync(temporal),'Quedó la carpeta provisional')
+}
+
+casos['si Chrome no arranca no se le quita el aislamiento']=async()=>{
+  const browser=await abrirChrome()
+  try { assert(!browser.process().spawnargs.includes('--no-sandbox')) } finally { await browser.close() }
+  if(process.platform==='win32') return
+  // Un Chrome que solo arranca sin aislamiento: la orden tiene que fallar, no reintentar así.
+  const falso=en('chrome.sh')
+  fs.writeFileSync(falso,'#!/bin/sh\ncase "$*" in *--no-sandbox*) exec "'+leer('.local/chrome.txt')+'" "$@";; esac\nexit 1\n',{mode:0o755})
+  await assert.rejects(async()=>{ await (await abrirChrome(falso)).close() })
+}
+
+// Plazo corto solo durante la prueba.
+async function conPlazo(ms,fn) {
+  const antes=PLAZOS.ms
+  PLAZOS.ms=ms
+  try { await fn() } finally { PLAZOS.ms=antes }
+}
+// Envía una señal al FFmpeg hijo de esta prueba (Mac y Linux).
+const senal=s=>execFileSync('pkill',['-'+s,'-P',String(process.pid),'ffmpeg'])
+const cuadroJpg=()=>ff(...lavfi('testsrc2=size=640x360'),'-frames:v','1','-f','image2pipe','-c:v','mjpeg','pipe:1')
+
+casos['un render lento que avanza no se corta']=async()=>{
+  const f=crear('lento.mp4',...imagen(96,96,10,1),...h264)
+  await conPlazo(2000,async()=>{
+    let n=0
+    for await(const jpg of fotogramas(f)) if(n++===2) await espera(3000)
+    assert.equal(n,10)
+    const jpg=cuadroJpg()
+    async function* despacio(){ yield jpg; await espera(3000); yield jpg }
+    await codificar(en('lento-copia.mp4'),'10',despacio())
+  })
+  assert.equal(Number(video(en('lento-copia.mp4')).nb_frames),2)
+}
+
+casos['FFmpeg parado o sin respuesta se corta']=async()=>{
+  const f=crear('parado.mp4',...imagen(640,360,30,20),...h264), jpg=cuadroJpg()
+  await conPlazo(3000,async()=>{
+    assert.throws(()=>ff(...lavfi('testsrc2'),'-f','null','-'),{code:'ETIMEDOUT'})
+    if(process.platform==='win32') return
+    await assert.rejects(async()=>{
+      let n=0
+      for await(const trozo of fotogramas(f)) if(!n++) senal('STOP')
+    },/parada/)
+    async function* cuadros(){ yield jpg; await espera(500); senal('STOP') }
+    await assert.rejects(codificar(en('parado-copia.mp4'),'30',cuadros()),/parado/)
+  })
+}
+
+casos['FFmpeg muerto por una señal no es un éxito']=async()=>{
+  if(process.platform==='win32') return // Windows no tiene señales: un proceso cerrado sale con código de error.
+  const jpg=cuadroJpg()
+  async function* cuadros(){ for(let i=0;i<5;i++) yield jpg; await espera(500); senal('KILL'); await espera(500) }
+  await assert.rejects(codificar(en('muerto.mp4'),'30',cuadros()),/guardar/)
+  const f=crear('lector.mp4',...imagen(640,360,30,20),...h264)
+  await assert.rejects(async()=>{
+    let n=0
+    for await(const trozo of fotogramas(f)) if(!n++) { await espera(500); senal('KILL') }
+  },/dañado/)
+}
+
+casos['instalar no borra a través de un .local enlazado']=async()=>{
+  const copia=en('copia'), fuera=en('fuera')
+  fs.mkdirSync(copia); fs.mkdirSync(path.join(fuera,'chrome-headless-shell'),{recursive:true})
+  for(const n of ['instalar.mjs','package.json','package-lock.json']) fs.copyFileSync(path.join(raiz,n),path.join(copia,n))
+  fs.symlinkSync(fuera,path.join(copia,'.local'),'junction')
+  const r=spawnSync(process.execPath,[path.join(copia,'instalar.mjs')],{encoding:'utf8',timeout:60000})
+  assert.equal(r.status,1,r.stdout+r.stderr)
+  assert.match(r.stderr,/enlace/)
+  assert(fs.existsSync(path.join(fuera,'chrome-headless-shell')),'Se borró fuera de la skill')
+}
+
 casos['errores en una frase']=async()=>{
   const bueno=crear('bueno.mp4',...imagen(96,96,10,2),...h264,'-movflags','+faststart')
   fs.writeFileSync(en('texto.mp4'),'esto no es un vídeo')

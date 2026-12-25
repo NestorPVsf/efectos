@@ -13,6 +13,29 @@ export const conRecorte=['foco','detras','cifras','orbita']
 // Separar la silueta cuesta mucho: sin duración pedida, como mucho un minuto.
 export const TOPE=60
 
+// Da nombre definitivo sin pisar nada, aunque otra orden esté publicando a la vez.
+export function publicar(parcial,base) {
+  for(let n=1;;n++){
+    const destino=base+(n>1?'-'+n:'')+'.mp4'
+    try { fs.linkSync(parcial,destino); return destino }
+    catch(e) {
+      if(e.code==='EEXIST') continue
+      // Hay discos (USB en exFAT, carpetas de red) que no admiten enlaces.
+      try { fs.copyFileSync(parcial,destino,fs.constants.COPYFILE_EXCL); return destino }
+      catch(e) { if(e.code!=='EEXIST') throw e }
+    }
+  }
+}
+
+const vivo = pid => { try { process.kill(pid,0); return true } catch(e) { return e.code==='EPERM' } }
+// Si una orden anterior murió de golpe (cerrar la ventana, apagar), su carpeta provisional sobra.
+function barrer(carpeta,prefijo) {
+  for(const nombre of fs.readdirSync(carpeta)){
+    const pid=nombre.startsWith(prefijo) && /^(\d+)-/.exec(nombre.slice(prefijo.length))?.[1]
+    if(pid && !vivo(Number(pid))) try { fs.rmSync(path.join(carpeta,nombre),{recursive:true,force:true}) } catch {}
+  }
+}
+
 async function preparar(browser,dir,p,W,H,total,clip) {
   const page=await browser.newPage()
   const fuente=archivo=>fs.readFileSync(path.join(raiz,'node_modules',archivo)).toString('base64')
@@ -68,19 +91,27 @@ export async function render(nombre,entrada,params={}) {
   for(const [k,v] of Object.entries(plantilla)){
     if(Array.isArray(v)&&(!Array.isArray(p[k])||p[k].length!==v.length))
       throw new Aviso('En «'+k+'» hacen falta exactamente '+v.length+' valores.')
+    const numeros=typeof v==='number' ? [p[k]] : Array.isArray(v)&&typeof v[0]==='number' ? p[k] : []
+    if(!numeros.every(Number.isFinite)) throw new Aviso('En «'+k+'» escribe números sin comillas, por ejemplo 1.2.')
   }
-  // Se escribe con otro nombre y solo se renombra al acabar: nunca queda un MP4 a medias.
-  const base=path.join(carpeta,name+'-'+key), parcial=base+'.sin-terminar-'+process.pid+'.mp4'
-  try { fs.closeSync(fs.openSync(parcial,'wx')); fs.rmSync(parcial) }
-  catch(e) { throw new Aviso('No puedo escribir en la carpeta del vídeo: copia el vídeo a Descargas y repite.',e.stack) }
+  // Se escribe en una carpeta provisional y solo se publica al acabar: nunca queda un MP4 a medias.
+  const base=path.join(carpeta,name+'-'+key), prefijo=name+'-'+key+'.sin-terminar-'
+  let temporal
+  try {
+    barrer(carpeta,prefijo)
+    temporal=fs.mkdtempSync(path.join(carpeta,prefijo+process.pid+'-'))
+  } catch(e) { throw new Aviso('No puedo escribir en la carpeta del vídeo: copia el vídeo a Descargas y repite.',e.stack) }
+  const parcial=path.join(temporal,'video.mp4')
+  const borrar=()=>{ try { fs.rmSync(temporal,{recursive:true,force:true,maxRetries:10,retryDelay:100}) } catch {} }
+  process.once('exit',borrar)
   if(recorta && params.duracion===undefined && quedan>TOPE)
     console.log('El vídeo es largo: aplico el efecto '+TOPE+' s desde el segundo '+(+p.entrada.toFixed(2))+' y el resto queda igual. Para otro tramo, indica inicio y duración.')
   const activosTotales=Math.ceil(fps*p.duracion)
   const inicio=Date.now()
   if(recorta) console.log('Voy a separar la silueta en '+activosTotales+' fotogramas. Estimaré el tiempo al empezar.')
-  const browser=await abrirChrome()
-  let red,destino
+  let browser,red,destino
   try {
+    browser=await abrirChrome()
     const page=await preparar(browser,dir,p,W,H,total,clip)
     if(recorta) red=await (await import('./recorte.mjs')).recortador(p.motor)
     async function* imagenes(){
@@ -103,14 +134,13 @@ export async function render(nombre,entrada,params={}) {
       if(i<info.cuadros-Math.max(3,info.cuadros*.02))
         throw new Aviso('El vídeo está incompleto o dañado: vuelve a copiarlo desde el móvil o expórtalo de nuevo.')
     }
-    await codificar(parcial,tasa,imagenes(),clip)
-    destino=base+'.mp4'
-    for(let n=2;fs.existsSync(destino);n++) destino=base+'-'+n+'.mp4'
-    fs.renameSync(parcial,destino)
+    await codificar(parcial,tasa,imagenes(),clip,temporal)
+    destino=publicar(parcial,base)
   } finally {
-    fs.rmSync(parcial,{force:true})
+    process.off('exit',borrar)
+    borrar()
     await red?.cerrar()
-    await browser.close()
+    await browser?.close()
   }
   console.log(destino+' ('+((Date.now()-inicio)/1000).toFixed(1)+' s)')
   return destino

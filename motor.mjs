@@ -27,26 +27,35 @@ export function explicar(e) {
   return frase || 'Algo ha fallado al crear el vídeo: ejecuta «node instalar.mjs» en la carpeta de la skill y repite (el detalle queda en .local/ultimo-error.txt).'
 }
 
-const callado = {stdio:['ignore','pipe','pipe'],maxBuffer:64*1024*1024}
-export const ff = (...args) => execFileSync(binario('ffmpeg'), ['-v','error','-y',...args],callado)
-const sonda = (file,...args) => execFileSync(binario('ffprobe'),['-v','error',...args,file],callado).toString()
+// Plazo sin avanzar, no plazo total: un render lento que sigue produciendo no se corta.
+export const PLAZOS = {ms:120000}
+const callado = extra => ({stdio:['ignore','pipe','pipe'],maxBuffer:64*1024*1024,timeout:PLAZOS.ms,killSignal:'SIGKILL',...extra})
+export const ff = (...args) => execFileSync(binario('ffmpeg'), ['-v','error','-y',...args],callado())
+const sonda = (file,...args) => execFileSync(binario('ffprobe'),['-v','error',...args,file],callado()).toString()
 export const pistas = file => JSON.parse(sonda(file,'-show_streams','-of','json')).streams
 
 const razon = s => { const [n,d]=String(s||'').split('/').map(Number); return n/(d??1) || 0 }
-const reloj = s => String(s||'').split(':').reduce((a,x)=>a*60+Number(x),0)
 const HDR = ['arib-std-b67','smpte2084']
+// Solo contenedores de vídeo. Una lista ffconcat o HLS con nombre .mp4 haría leer otros archivos.
+const SOLO_VIDEO = ['-protocol_whitelist','file,pipe','-format_whitelist','mov,matroska,avi,mpegts,mpeg,flv,asf,ogg,gif']
+
+function esFoto(clip) {
+  const b=Buffer.alloc(12), f=fs.openSync(clip,'r')
+  try { fs.readSync(f,b,0,12,0) } finally { fs.closeSync(f) }
+  const hex=b.toString('hex')
+  return hex.startsWith('ffd8ff') || hex.startsWith('89504e47') || /^52494646.{8}57454250$/.test(hex)
+}
 
 function analizar(clip) {
   if (!fs.existsSync(clip) || !fs.statSync(clip).isFile())
     throw new Aviso('No encuentro el vídeo «'+clip+'»: comprueba el nombre y la carpeta.')
+  if (esFoto(clip)) throw new Aviso('Eso es una imagen fija: elige un vídeo.')
   binario('ffprobe')
   let datos
-  try { datos=JSON.parse(sonda(clip,'-show_streams','-show_format','-of','json')) }
+  try { datos=JSON.parse(sonda(clip,...SOLO_VIDEO,'-show_streams','-show_format','-of','json')) }
   catch (e) { throw new Aviso('No puedo abrir ese archivo como vídeo: vuelve a copiarlo desde el móvil o expórtalo como MP4.',e.stderr) }
   const video=datos.streams?.find(s=>s.codec_type==='video' && !s.disposition?.attached_pic)
   if (!video) throw new Aviso('Ese archivo no tiene imagen: elige un vídeo.')
-  if (/(^|,)(image2|\w+_pipe)(,|$)/.test(datos.format.format_name))
-    throw new Aviso('Eso es una imagen fija: elige un vídeo.')
   const media=razon(video.avg_frame_rate), nominal=razon(video.r_frame_rate)
   // Con ritmo variable (móviles, capturas de pantalla) se pasa a uno constante y habitual.
   const constante=media && media<=60.5 && Math.abs(media-nominal)<nominal*.001
@@ -54,14 +63,22 @@ function analizar(clip) {
     // Nunca por debajo de 30 (o de 24 y 25 si el vídeo es así): una captura quieta no debe ir a saltos.
     : String([24,25,30,50,60].find(r=>r>=Math.max(media,Math.min(nominal||30,30))*.99) || 60)
   const fps=razon(tasa)
-  let dura=Number(video.duration) || reloj(video.tags?.DURATION)
-  if (!dura) { // WebM grabado desde el navegador: la duración no está escrita.
-    const marcas=sonda(clip,'-select_streams',String(video.index),'-show_entries','packet=pts_time','-of','csv=p=0')
-      .split('\n').map(parseFloat).filter(Number.isFinite)
-    dura=marcas.reduce((a,b)=>Math.max(a,b),0)+1/fps
+  const comienzo=Number(datos.format.start_time)||0
+  let duracion
+  if (Number(video.duration))
+    duracion=Math.max(0,(Number(video.start_time)||0)-comienzo)+Number(video.duration)
+  else {
+    // WebM y MKV: la etiqueta DURATION a veces es el instante final y a veces la longitud,
+    // y lo grabado en el navegador no trae ninguna. El último paquete no engaña.
+    const final=sonda(clip,...SOLO_VIDEO,'-select_streams',String(video.index),
+      '-show_entries','packet=pts_time,duration_time','-of','csv=p=0')
+      .split('\n').reduce((max,linea)=>{
+        const [pts,largo]=linea.split(',').map(parseFloat)
+        return Number.isFinite(pts) ? Math.max(max,pts+(largo||1/fps)) : max
+      },0)
+    duracion=final-comienzo
   }
-  const desfase=Math.max(0,(Number(video.start_time)||0)-(Number(datos.format.start_time)||0))
-  const duracion=desfase+dura, cuadros=Math.round(duracion*fps)
+  const cuadros=Math.round(duracion*fps)
   if (!(cuadros>1)) throw new Aviso('Ese archivo no tiene movimiento o está dañado: elige otro vídeo.')
   return {video,tasa,fps,duracion,cuadros,hdr:HDR.includes(video.color_transfer)?video.color_transfer:null,
     audios:datos.streams.filter(s=>s.codec_type==='audio')}
@@ -118,9 +135,9 @@ const enLocal = () => {
 
 function uno(clip,info,t,ancho) {
   const vf=filtros(info,ancho)
-  return execFileSync(binario('ffmpeg'),['-v','error','-ss',String(t),'-i',clip,'-map','0:'+info.video.index,
+  return execFileSync(binario('ffmpeg'),['-v','error','-ss',String(t),...SOLO_VIDEO,'-i',clip,'-map','0:'+info.video.index,
     ...vf.length?['-vf',vf.join(',')]:[],'-frames:v','1','-q:v','2','-f','image2pipe','-c:v','mjpeg','pipe:1'],
-    {...callado,cwd:enLocal()})
+    callado({cwd:enLocal()}))
 }
 
 /** JPEG del instante t (segundos), ya girado y en SDR; ancho opcional. */
@@ -130,7 +147,7 @@ export function fotograma(clip,t,ancho,info=analizar(clip)) {
       const jpg=uno(clip,info,Math.max(0,s),ancho)
       if (jpg.length) return jpg
     } catch (e) {
-      if (!s) throw new Aviso('El vídeo está dañado: vuelve a copiarlo desde el móvil o expórtalo de nuevo.',e.stderr)
+      if (!s || e.code==='ETIMEDOUT') throw new Aviso('El vídeo está dañado: vuelve a copiarlo desde el móvil o expórtalo de nuevo.',e.stderr)
     }
   }
   throw new Aviso('El vídeo está dañado: vuelve a copiarlo desde el móvil o expórtalo de nuevo.')
@@ -150,14 +167,8 @@ export function sondear(clip) {
 export async function abrirChrome(exe) {
   const {default: puppeteer} = await import('puppeteer-core')
   exe ??= leer('.local/chrome.txt')
-  const abrir = (...extra) => puppeteer.launch({executablePath:exe,headless:true,pipe:true,
-    args:['--disable-gpu','--disable-background-networking','--disable-crash-reporter',...extra]})
-  try { return await abrir() }
-  catch (e) {
-    // Ubuntu 23.10+ no deja crear el aislamiento de Chrome. La página es solo nuestro HTML local.
-    if (process.platform!=='linux') throw e
-    return abrir('--no-sandbox')
-  }
+  return puppeteer.launch({executablePath:exe,headless:true,pipe:true,
+    args:['--disable-gpu','--disable-background-networking','--disable-crash-reporter']})
 }
 
 const cola = proceso => {
@@ -166,16 +177,30 @@ const cola = proceso => {
   return () => texto
 }
 
+// Mata el proceso si la huella no cambia durante el plazo. Devuelve cómo apagar la vigilancia.
+function vigilar(proceso,huella=()=>'') {
+  let antes=huella(), desde=Date.now()
+  const reloj=setInterval(()=>{
+    const ahora=huella()
+    if (ahora!==antes) { antes=ahora; desde=Date.now() }
+    else if (Date.now()-desde>=PLAZOS.ms) { proceso.parado=true; proceso.kill('SIGKILL') }
+  },Math.min(5000,PLAZOS.ms/4))
+  return () => clearInterval(reloj)
+}
+
 // El proceso lector sólo codifica las imágenes, sin metadatos de la cámara.
 export async function* fotogramas(clip,info=analizar(clip)) {
-  const lector = spawn(binario('ffmpeg'),['-v','error','-i',clip,'-map','0:'+info.video.index,
+  const lector = spawn(binario('ffmpeg'),['-v','error',...SOLO_VIDEO,'-i',clip,'-map','0:'+info.video.index,
     '-vf',['fps=fps='+info.tasa+':start_time=0',...filtros(info)].join(','),'-vsync','0',
     '-q:v','2','-f','image2pipe','-c:v','mjpeg','pipe:1'],{stdio:['ignore','pipe','pipe'],cwd:enLocal()})
   const fin = once(lector,'close'), errores = cola(lector)
   const marca = Buffer.from([255,217])
   let resto = Buffer.alloc(0)
+  // Solo cuenta el tiempo esperando datos; lo que tarde quien consume no es del lector.
+  let apagar = vigilar(lector)
   try {
     for await (const parte of lector.stdout) {
+      apagar()
       let inicio = Math.max(0,resto.length-1)
       resto = Buffer.concat([resto,parte])
       let i
@@ -184,10 +209,15 @@ export async function* fotogramas(clip,info=analizar(clip)) {
         resto = resto.subarray(i+2)
         inicio = 0
       }
+      apagar = vigilar(lector)
     }
-    if ((await fin)[0] || resto.length)
+    // Un proceso muerto por una señal no tiene código de salida: solo el 0 es éxito.
+    const [codigo] = await fin
+    if (lector.parado)
+      throw new Aviso('La lectura del vídeo se ha quedado parada: cópialo a otra carpeta del equipo y repite.',errores())
+    if (codigo!==0 || resto.length)
       throw new Aviso('El vídeo está dañado: vuelve a copiarlo desde el móvil o expórtalo de nuevo.',errores())
-  } finally { lector.kill('SIGKILL') }
+  } finally { apagar(); lector.kill('SIGKILL') }
 }
 
 // Se copia el AAC; cualquier otro sonido se pasa a AAC. Las pistas que FFmpeg no conoce
@@ -199,11 +229,12 @@ function sonido(clip,audios) {
     if (audios.length) console.log('No puedo leer el sonido de este vídeo: la copia saldrá sin sonido.')
     return ['-map','0:v']
   }
-  return ['-i',clip,'-map','0:v','-map','1:'+a.index,
+  return [...SOLO_VIDEO,'-i',clip,'-map','0:v','-map','1:'+a.index,
     ...a.codec_name==='aac' ? ['-c:a','copy'] : ['-c:a','aac','-b:a','192k',...a.channels>2?['-ac','2']:[]]]
 }
 
-export async function codificar(destino, tasa, imagenes, clip) {
+// temporal: carpeta que se borra entera si la orden se corta a medias.
+export async function codificar(destino, tasa, imagenes, clip, temporal=destino) {
   const info = clip ? analizar(clip) : null
   const color = info && (info.hdr || info.video.color_space==='bt709')
     ? ['-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709'] : []
@@ -215,23 +246,36 @@ export async function codificar(destino, tasa, imagenes, clip) {
   const fin = once(salida,'close'), errores = cola(salida)
   // Si se corta la orden a medias, no queda un MP4 roto junto al original.
   const salir = () => process.exit(130)
-  const limpiar = () => { salida.kill('SIGKILL'); try { fs.rmSync(destino,{force:true,maxRetries:3}) } catch {} }
+  // Con recursive, Node reintenta mientras Windows aún tiene el archivo abierto.
+  const limpiar = () => {
+    salida.kill('SIGKILL')
+    try { fs.rmSync(temporal,{recursive:true,force:true,maxRetries:10,retryDelay:100}) } catch {}
+  }
   process.once('exit',limpiar).once('SIGINT',salir).once('SIGTERM',salir)
   let fallo
   salida.stdin.on('error', e => { fallo=e })
   const sinGuardar = () => new Aviso(/space left/i.test(errores())
     ? 'No queda espacio en el disco: libera unos gigas y repite.'
+    : salida.parado ? 'El guardado se ha quedado parado: comprueba que hay espacio libre en el disco y repite.'
     : 'No he podido guardar el MP4: comprueba que hay espacio libre en el disco y repite.',errores()||fallo?.stack)
+  const esperar = async promesa => {
+    const apagar = vigilar(salida,()=>{
+      try { const s=fs.statSync(destino); return s.size+':'+s.mtimeMs } catch { return '' }
+    })
+    try { return await promesa } finally { apagar() }
+  }
+  const muerto = () => salida.exitCode!==null || salida.signalCode!==null
   try {
     for await (const jpg of imagenes) {
       if (fallo) break
       const datos = typeof jpg==='string' ? Buffer.from(jpg,'base64') : jpg
       // Si FFmpeg muere, «drain» no llega nunca: hay que esperar también su cierre.
-      if (!salida.stdin.write(datos)) await Promise.race([once(salida.stdin,'drain').catch(()=>{}),fin])
-      if (salida.exitCode!==null) break
+      if (!salida.stdin.write(datos)) await esperar(Promise.race([once(salida.stdin,'drain').catch(()=>{}),fin]))
+      if (muerto()) break
     }
     salida.stdin.end()
-    if ((await fin)[0] || fallo) throw sinGuardar()
+    const [codigo] = await esperar(fin)
+    if (codigo!==0 || fallo) throw sinGuardar()
   } finally {
     // Con SIGTERM, el FFmpeg de Mac sigue esperando datos en la tubería y no termina nunca.
     salida.kill('SIGKILL')
