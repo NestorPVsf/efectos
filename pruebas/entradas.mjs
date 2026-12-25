@@ -172,7 +172,7 @@ casos['5 minutos: foco sin duración se queda en un minuto']=async()=>{
 }
 
 // Errores: una sola frase que dice qué hacer, sin trazas, y nada a medias en la carpeta.
-const orden=(...args)=>spawnSync(process.execPath,[path.join(raiz,'efectos.mjs'),...args],{encoding:'utf8'})
+const orden=(...args)=>spawnSync(process.execPath,[path.join(raiz,'efectos.mjs'),...args],{encoding:'utf8',timeout:60000})
 function falla(dice,...args) {
   const antes=fs.readdirSync(carpeta)
   const r=orden(...args), lineas=r.stderr.trim().split('\n')

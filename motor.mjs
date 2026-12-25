@@ -187,7 +187,7 @@ export async function* fotogramas(clip,info=analizar(clip)) {
     }
     if ((await fin)[0] || resto.length)
       throw new Aviso('El vídeo está dañado: vuelve a copiarlo desde el móvil o expórtalo de nuevo.',errores())
-  } finally { lector.kill() }
+  } finally { lector.kill('SIGKILL') }
 }
 
 // Se copia el AAC; cualquier otro sonido se pasa a AAC. Las pistas que FFmpeg no conoce
@@ -229,7 +229,8 @@ export async function codificar(destino, tasa, imagenes, clip) {
     salida.stdin.end()
     if ((await fin)[0] || fallo) throw sinGuardar()
   } finally {
-    salida.kill()
+    // Con SIGTERM, el FFmpeg de Mac sigue esperando datos en la tubería y no termina nunca.
+    salida.kill('SIGKILL')
     await fin.catch(()=>{}) // En Windows no se puede borrar un archivo que sigue abierto.
   }
 }

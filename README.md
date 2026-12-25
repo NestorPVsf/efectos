@@ -9,7 +9,18 @@ Ponle un efecto a un vídeo desde Claude Code en Windows o Mac. El vídeo se pro
 /efectos detras "mi viaje.mp4" con la palabra VACACIONES desde el segundo 2
 ```
 
-Busca **mi-video-foco.mp4** junto al original. Si ya existe, la copia lleva un número. Se conservan el encuadre, la duración y el audio. Si el vídeo es mudo, sigue mudo.
+Busca **mi-video-foco.mp4** junto al original. Si ya existe, la copia lleva un número. Se conservan el encuadre, la duración y el sonido. Si el vídeo es mudo, sigue mudo.
+
+### Qué vídeos sirven
+
+Puedes usar el vídeo tal como sale del iPhone o de Android, una grabación de pantalla o un archivo MP4, MOV o WebM. No hace falta convertirlo antes. La copia es siempre un MP4 (H.264 y AAC):
+
+- El HDR del móvil se pasa a color normal para que no se vea lavado.
+- Si los fotogramas van a ritmo variable, quedan a ritmo fijo y el sonido sigue en su sitio. Por encima de 60 por segundo se entregan 60.
+- El sonido AAC se copia; los demás formatos se convierten. La copia lleva una sola pista.
+- foco, detras, cifras y orbita duran como mucho 60 segundos si no pides otra cosa.
+
+Si algo falla, verás una frase que dice qué hacer.
 
 ### Elige un efecto
 
