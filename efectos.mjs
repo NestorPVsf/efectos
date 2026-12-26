@@ -4,18 +4,39 @@ import path from 'node:path'
 import {createHash} from 'node:crypto'
 import {fileURLToPath} from 'node:url'
 import {borrar} from './borrar.mjs'
-import {abrirChrome,Aviso,codificar,explicar,fotograma,fotogramas,leer,raiz,sondear} from './motor.mjs'
+import {abrirChrome,Aviso,codificar,explicar,fotograma,fotogramas,leer,raiz,sondear,ff} from './motor.mjs'
 import {colocar,hoja,medida,mirarTandas} from './mirar.mjs'
 import {bajarWeb} from './descargas.mjs'
 import {describir,leerMarca,ordenar,vestir} from './marca.mjs'
 
 export const alias={
+  cursor:'live-cursor',reloj:'day-dial',teclado:'predict-keys',anillo:'orbit-ring',
+  comentario:'comment-drop','nota-de-voz':'voice-note',contador:'post-wall',
   cristal:'glass-widgets',lista:'todo','linea-tiempo':'timeline',titulares:'match-cut',
   interruptores:'apple-toggles',congelar:'freeze-frame',clasificacion:'tier-list',
   grafico:'glass-graph',barrido:'grade-wipe',foco:'spotlight',detras:'text-behind',
   cifras:'over-the-shoulder',orbita:'orbit',seguir:'follow'
 }
 export const conRecorte=['foco','detras','cifras','orbita']
+conRecorte.push('cursor','reloj','anillo')
+
+// Energía por barra del tramo audible, incluida la espera si el audio empieza tarde.
+function onda(clip,audios,p) {
+  const pistas=audios.filter(s=>s.codec_name && s.codec_name!=='unknown')
+  const pista=pistas.find(s=>s.disposition?.default)||pistas[0]
+  const barras=Array(36).fill(0)
+  if(!pista)return barras
+  const pcm=ff('-protocol_whitelist','file,pipe','-i',clip,'-map','0:'+pista.index,
+    '-af','aresample=8000:async=1:first_pts=0','-ss',String(p.entrada),'-t',String(p.duracion),
+    '-ac','1','-f','s16le','pipe:1')
+  const paso=8000*p.duracion/barras.length
+  for(let i=0;i<pcm.length/2;i++){
+    const j=Math.floor(i/paso)
+    if(j<barras.length)barras[j]+=pcm.readInt16LE(i*2)**2
+  }
+  const pico=Math.max(1,...barras)
+  return barras.map(v=>Math.sqrt(v/pico))
+}
 // Separar la silueta cuesta mucho: sin duración pedida, como mucho un minuto.
 export const TOPE=60
 // Margen de los valores de color: fuera de él sale un vídeo negro, quemado o ilegible.
@@ -120,6 +141,7 @@ export async function render(nombre,entrada,params={}) {
     throw new Aviso('El vídeo dura '+total.toFixed(1)+' s: elige un segundo de inicio anterior.')
   const quedan=total-p.entrada
   p.duracion=params.duracion??(recorta?Math.min(quedan,TOPE):quedan)
+  if(params.duracion===undefined && plantilla.duracion)p.duracion=plantilla.duracion
   if(!Number.isFinite(p.duracion)||p.duracion<=0) throw new Aviso('La duración tiene que ser un número de segundos mayor que cero.')
   p.duracion=Math.min(p.duracion,quedan)
   if(!/^#[\da-f]{6}$/i.test(p.color)) throw new Aviso('Escribe el color como #RRGGBB, por ejemplo #FFC740.')
@@ -134,6 +156,7 @@ export async function render(nombre,entrada,params={}) {
   if(key==='detras'&&!String(p.palabra).trim()) throw new Aviso('Escribe la palabra que va detrás.')
   if(key==='detras'&&params.desplazamiento!==undefined) console.log('AVISO: en detras el texto se coloca solo; «desplazamiento» no se aplica.')
   p.marca=marca?vestir(marca,params.color):undefined
+  if(key==='nota-de-voz')p.onda=onda(clip,info.audios,p)
   if(marca) console.log('Con tu marca: '+describir(marca)+'.')
   // Se escribe en una carpeta provisional y solo se publica al acabar: nunca queda un MP4 a medias.
   const base=path.join(carpeta,name+'-'+key)
@@ -145,7 +168,7 @@ export async function render(nombre,entrada,params={}) {
   const parcial=path.join(temporal,'video.mp4')
   const recoger=()=>{ try { borrar(temporal) } catch {} }
   process.once('exit',recoger)
-  if(recorta && params.duracion===undefined && quedan>TOPE)
+  if(recorta && !plantilla.duracion && params.duracion===undefined && quedan>TOPE)
     console.log('El vídeo es largo: aplico el efecto '+TOPE+' s desde el segundo '+(+p.entrada.toFixed(2))+' y el resto queda igual. Para otro tramo, indica inicio y duración.')
   const inicio=Date.now()
   let browser,red,destino,tandas
