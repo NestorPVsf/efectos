@@ -12,7 +12,8 @@ if(baja){
   c.drawImage(source,0,baja)
 }
 const base=Math.min(H*.82,punta.y+baja)
-c.beginPath();c.rect(0,H*.13,W,Math.min(H*.70,base-H*.13));c.clip()
+// Solo se recorta por abajo, a la altura de la cabeza: por arriba las etiquetas entran y salen enteras.
+c.beginPath();c.rect(0,0,W,base);c.clip()
 for(let i=0;i<3;i++){
   const fase=(u-.035-i*.137)/.154
   if(fase<=0) continue

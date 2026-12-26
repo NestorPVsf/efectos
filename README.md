@@ -108,10 +108,26 @@ MP4, MOV o WebM, también una grabación de pantalla. No hace falta convertir na
 
 Si algo falla, verás una frase que dice qué hacer.
 
+## Tu marca
+
+Dilo una vez y todos los efectos usan tus colores, tu letra y tu logotipo:
+
+```text
+/efectos usa mis colores, verde #0F5C4A y coral #FF7A59, y la letra Poppins
+/efectos coge los colores y la letra de mi web, www.example.com
+/efectos este es mi logotipo: logo.png
+```
+
+![Los mismos efectos antes y después de guardar una marca inventada](galeria/marca.jpg)
+
+Si un color se va a leer mal, se aclara o se le pone un borde, y te avisa. La letra puede ser un archivo tuyo o cualquiera de Google Fonts. El logotipo solo sale en `seguir` y `grafico`.
+
+La marca se guarda en la carpeta `.efectos` de tu usuario, así que sigue ahí aunque actualices o reinstales. Para cambiarla o dejar de usarla, pídelo: «enséñame mi marca», «cambia el coral por un azul», «este vídeo, sin mi marca» o «quita mi marca».
+
 ## Qué está sin probar
 
 - No se ha probado con archivos grabados por un iPhone o un Android reales, solo con vídeos que imitan sus formatos.
-- En Mac, las pruebas automáticas usan un dibujo. Con vídeos de personas se ha probado en Windows y en Linux.
+- En Mac, las pruebas automáticas usan un dibujo, y los 21 efectos nuevos (de `cursor` a `rasgar`) todavía no se han ejecutado en ninguno. Con vídeos de personas se ha probado en Windows y en Linux.
 - Los rótulos no detectan caras, salvo `detras` y `cifras`, que miran la silueta. En un primer plano muy cerrado, pídele que mueva el rótulo.
 
 El detalle, con tiempos, está en el [informe de pruebas](INFORME.md).

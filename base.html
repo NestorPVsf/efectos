@@ -100,6 +100,8 @@ function componer(i,alfa){
    const image=mask.createImageData(w,h)
    for(let j=0;j<w*h;j++)image.data[4*j+3]=raw[j]
    mask.putImageData(image,0,0)
+   // Sin persona, el modelo deja como mucho manchas: menos del 0,5 % de la imagen.
+   if(!seVe){let n=0;for(let j=0;j<w*h;j++)n+=raw[j]>160;seVe=n>w*h*.005}
  }
  window.__player.seek(i/p.fps)
  paint(clock.t,i)
@@ -109,4 +111,5 @@ function componer(i,alfa){
  return mix.canvas.toDataURL('image/jpeg',.96).split(',')[1]
 }
 const clock={t:0}
+let seVe=false
 </script></body></html>

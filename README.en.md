@@ -135,7 +135,7 @@ The brand is stored in the `.efectos` folder in your user directory, so it survi
 ## Not tested yet
 
 - No files recorded on a real iPhone or Android phone, only videos that imitate their formats.
-- On Mac, the automated tests use a drawing. Footage of real people has been tried on Windows and Linux.
+- On Mac, the automated tests use a drawing, and the 21 new effects (`cursor` through `rasgar`) haven't been run on one yet. Footage of real people has been tried on Windows and Linux.
 - Captions don't detect faces, except in `detras` and `cifras`, which look at the person's outline. In a very tight close-up, ask Claude to move the caption.
 
 Details and timings are in the [test report](INFORME.md) (Spanish).

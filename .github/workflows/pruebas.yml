@@ -12,7 +12,7 @@ jobs:
   instalar:
     name: ${{ matrix.nombre }}
     runs-on: ${{ matrix.equipo }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -46,7 +46,7 @@ jobs:
           echo "$salida"
           # Tiene que servir el Chrome del equipo, o el ya descargado, sin bajar otro.
           [[ $salida != *"Descargando Chrome"* ]]
-      - name: Los 14 efectos
+      - name: Los 35 efectos
         run: npm test
       - name: Causa del fallo
         if: failure()

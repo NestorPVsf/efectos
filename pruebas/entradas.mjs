@@ -7,7 +7,8 @@ import {execFileSync,spawn,spawnSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
 import {createRequire} from 'node:module'
 import {pathToFileURL} from 'node:url'
-import {publicar,render} from '../efectos.mjs'
+import {alias,preparar,publicar,render} from '../efectos.mjs'
+import {clip} from './clip.mjs'
 import {abrirChrome,codificar,ff,fotogramas,leer,pistas,PLAZOS,raiz,sondear} from '../motor.mjs'
 // La marca de quien ejecuta las pruebas no cuenta.
 process.env.EFECTOS_MARCA=path.join(import.meta.dirname,'salidas','sin-marca')
@@ -435,6 +436,68 @@ casos['errores en una frase']=async()=>{
   falla(/ajustes/,'lista',bueno,en('ajustes rotos.json'))
   falla(/Elige uno de estos efectos/,'brillitos',bueno)
   falla(/Falta el vídeo/,'lista')
+}
+
+casos['torre: los rótulos no se cortan al caer']=async()=>{
+  const browser=await abrirChrome()
+  try {
+    for(const [W,H] of [[360,640],[640,360]]){
+      const p={...JSON.parse(leer('efectos/head-stack/params.json')),entrada:0,fps:10}
+      const page=await preparar(browser,'efectos/head-stack',p,W,H,3)
+      const pintados=await page.evaluate(async()=>{
+        const gris=lienzo(W,H);gris.fillStyle='#777';gris.fillRect(0,0,W,H)
+        source.src=gris.canvas.toDataURL();await source.decode()
+        // Cabeza baja: así el vídeo no se desplaza y lo único pintado son los rótulos.
+        const alfa=new Uint8Array(w*h)
+        for(let y=Math.round(h*.5);y<h;y++) alfa.fill(255,y*w+Math.round(w*.3),y*w+Math.round(w*.7))
+        componer(2,alfa.toBase64())
+        const d=c.getImageData(0,0,W,Math.floor(H*.13)).data
+        let n=0
+        for(let i=3;i<d.length;i+=4) if(d[i]) n++
+        return n
+      })
+      assert(pintados>W,'El rótulo que cae se corta al 13 % del alto ('+W+'x'+H+': '+pintados+' píxeles)')
+      await page.close()
+    }
+  } finally { await browser.close() }
+}
+
+casos['textos vacíos y meta que no vale']=async()=>{
+  const f=crear('textos.mp4',...imagen(96,96,10,1),...h264)
+  for(const [efecto,clave,valor] of [['comentario','respuesta',null],['comentario','respuesta',''],['comentario','palabra','  '],
+    ['detras','palabra',null],['cursor','nombre',null],['cursor','nombre',''],['congelar','titulo',null],['reloj','titulo',' '],
+    ['contador','meta',0],['contador','meta',-3],['contador','meta',2.5],['contador','meta','36']]){
+    fs.writeFileSync(en('textos.json'),JSON.stringify({[clave]:valor}))
+    falla(new RegExp('En «'+clave+'» escribe'),efecto,f,en('textos.json'))
+  }
+}
+
+casos['sin nadie en el vídeo se avisa']=async()=>{
+  const vacio=crear('sin nadie.mp4',...imagen(180,320,10,1),...h264)
+  const persona=await clip(carpeta,'vertical')
+  fs.writeFileSync(en('corto.json'),JSON.stringify({entrada:.2,duracion:.3,motor:'cpu'}))
+  // codigo reutiliza las máscaras guardadas y cursor no: son los dos caminos del recorte.
+  for(const efecto of ['codigo','cursor']) for(const [f,avisa] of [[vacio,true],[persona,false],[vacio,true]]){
+    const r=orden(efecto,f,en('corto.json'))
+    assert.equal(r.status,0,r.stdout+r.stderr)
+    assert.equal(r.stdout.includes('AVISO: no veo a ninguna persona'),avisa,efecto+' en '+path.basename(f)+': '+r.stdout)
+  }
+}
+
+casos['la documentación dice lo mismo que el programa']=async()=>{
+  const total=Object.keys(alias).length
+  assert(leer('.github/workflows/pruebas.yml').includes('Los '+total+' efectos'),'El CI cuenta mal los efectos')
+  for(const n of ['README.md','README.en.md','INFORME.md','SKILL.md']) assert(leer(n).includes(String(total)),n+' no dice '+total)
+  const apartados=n=>leer(n).match(/^## /gm).length
+  assert.equal(apartados('README.md'),apartados('README.en.md'),'A un README le falta un apartado')
+  // «desplazamiento» solo en los nuevos de cursor a contador.
+  // Las 21 plantillas nuevas son las que traen «duracion».
+  const mueven=Object.keys(alias).filter(n=>n!=='seguir').filter(n=>{
+    const p=JSON.parse(leer('efectos/'+alias[n]+'/params.json'))
+    return 'duracion' in p && 'desplazamiento' in p
+  })
+  assert.deepEqual(mueven,['cursor','reloj','teclado','anillo','comentario','nota-de-voz','contador'])
+  assert(leer('SKILL.md').includes('De los efectos nuevos, solo los de `cursor` a `contador`'))
 }
 
 let errores=0

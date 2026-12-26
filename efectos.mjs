@@ -173,8 +173,10 @@ export async function render(nombre,entrada,params={}) {
     if(!numeros.every(Number.isFinite)) throw new Aviso('En «'+k+'» escribe números sin comillas, por ejemplo 1.2.')
     const rango=RANGOS[k]
     if(rango&&!(p[k]>=rango[0]&&p[k]<=rango[1])) throw new Aviso('En «'+k+'» usa un número entre '+rango[0]+' y '+rango[1]+'.')
+    if(['palabra','respuesta','nombre','titulo'].includes(k)&&(typeof p[k]!=='string'||!p[k].trim()))
+      throw new Aviso('En «'+k+'» escribe un texto entre comillas, por ejemplo "'+v+'".')
+    if(k==='meta'&&!(Number.isInteger(p.meta)&&p.meta>0)) throw new Aviso('En «meta» escribe un número entero mayor que cero, por ejemplo '+v+'.')
   }
-  if(key==='detras'&&!String(p.palabra).trim()) throw new Aviso('Escribe la palabra que va detrás.')
   if(key==='clones'&&!Number.isInteger(p.copias)) throw new Aviso('Usa un número entero de copias.')
   if(key==='codigo'&&(typeof p.signos!=='string'||!p.signos.trim())) throw new Aviso('Escribe los signos del código.')
   if(key==='torre'||key==='boceto'){
@@ -244,6 +246,7 @@ export async function render(nombre,entrada,params={}) {
     await codificar(parcial,tasa,imagenes(),clip,temporal)
     if(tandas!==undefined||key==='cifras') await medida(page)
     for(const aviso of await page.evaluate(()=>[...avisos])) console.log('AVISO: '+aviso)
+    if(recorta && !await page.evaluate(()=>seVe)) console.log('AVISO: no veo a ninguna persona en el tramo del efecto, así que puede que no se note o salga raro. Prueba otro momento o un vídeo en el que se te vea bien.')
     destino=publicar(parcial,base)
   } finally {
     process.off('exit',recoger)
