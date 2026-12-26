@@ -17,8 +17,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Node 24 es el que instala hoy winget: allí fs.rmSync no borra rutas con tildes.
-          - {nombre: Windows, equipo: windows-latest, chrome: '', node: 24}
+          # Con Node 24.11.1, fs.rmSync no borra en Windows las carpetas con tildes: se prueba con esa versión.
+          - {nombre: Windows, equipo: windows-latest, chrome: '', node: 24.11.1}
           - {nombre: Windows sin Chrome, equipo: windows-latest, chrome: --chrome-local}
           - {nombre: Mac Apple Silicon, equipo: macos-latest, chrome: ''}
           - {nombre: Mac Apple Silicon sin Chrome, equipo: macos-latest, chrome: --chrome-local}
