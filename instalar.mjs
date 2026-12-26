@@ -3,6 +3,7 @@ import path from 'node:path'
 import {createHash} from 'node:crypto'
 import {execFileSync, execSync} from 'node:child_process'
 import {createRequire} from 'node:module'
+import {borrar} from './borrar.mjs'
 
 const require = createRequire(import.meta.url)
 const hash = data => createHash('sha256').update(data).digest('hex')
@@ -74,7 +75,8 @@ async function instalar() {
       console.log(await browser.version())
     }
     finally { await browser.close() }
-    fs.writeFileSync(registro,exe)
+    // Si no se puede apuntar (disco lleno), el Chrome que arranca se usa igual y no se borra.
+    try { fs.writeFileSync(registro,exe) } catch { console.log('No he podido apuntar qué Chrome funciona.') }
   }
   const browser = Browser.CHROMEHEADLESSSHELL
   const buildId = PUPPETEER_REVISIONS[browser]
@@ -93,7 +95,7 @@ async function instalar() {
     console.log('Descargando Chrome Headless Shell…')
     consejo = 'No he podido descargar Chrome: '+SIN_RED
     // Una descarga cortada deja la carpeta a medias y bloquea la siguiente.
-    fs.rmSync(path.join(local,browser), {recursive:true, force:true})
+    borrar(path.join(local,browser))
     const chrome = await install({cacheDir:local, browser, buildId})
     consejo = process.platform === 'linux'
       ? 'Chrome no arranca: en Linux instala Google Chrome desde google.com/chrome y repite «node instalar.mjs».'
@@ -128,7 +130,7 @@ instalar().catch(e => {
     if (fs.lstatSync(local).isDirectory())
       fs.writeFileSync(path.join(local,'ultimo-error.txt'), [e.stack || e,e.stdout,e.stderr].join('\n'))
   } catch {}
-  const sinEspacio = /ENOSPC|\bnospc\b|no space left/i.test([e?.code,e?.message,e?.stderr,e?.stdout].join('\n'))
+  const sinEspacio = /ENOSPC|\bnospc\b|no space left/i.test([e?.code,e?.message,e?.cause?.message,e?.stderr,e?.stdout].join('\n'))
   console.error(sinEspacio ? 'No queda espacio en el disco: libera unos gigas y repite «node instalar.mjs».' : consejo)
   process.exitCode=1
 })

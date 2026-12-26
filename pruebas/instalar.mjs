@@ -13,8 +13,8 @@ const raiz = path.resolve(import.meta.dirname,'..')
 const hash = data => createHash('sha256').update(data).digest('hex')
 
 function prepararCopia() {
-  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'efectos-instalar-')))
-  for (const archivo of ['instalar.mjs','package.json','package-lock.json'])
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'efectos instalar ñ-')))
+  for (const archivo of ['instalar.mjs','borrar.mjs','package.json','package-lock.json'])
     fs.copyFileSync(path.join(raiz,archivo), path.join(dir,archivo))
   return dir
 }
@@ -136,6 +136,16 @@ casos['2b: --chrome-local borra y reintenta si la descarga propia no arranca'] =
   assert.ok(!fs.existsSync(exe),'Debio borrar el ejecutable roto')
   assert.ok(!fs.existsSync(registro),'No debio registrar un Chrome roto')
   assert.match(r.stderr,/descargar Chrome/i)
+})
+
+casos['borrar quita carpetas con tildes y eñes'] = () => conCopia(async dir => {
+  const {borrar} = await import(pathToFileURL(path.join(dir,'borrar.mjs')).href)
+  const carpeta = path.join(dir,'vídeos de año','dentro')
+  fs.mkdirSync(carpeta,{recursive:true})
+  fs.writeFileSync(path.join(carpeta,'vídeo.mp4'),'x')
+  borrar(path.dirname(carpeta))
+  assert.ok(!fs.existsSync(path.dirname(carpeta)),'La carpeta sigue ahí')
+  borrar(path.dirname(carpeta))
 })
 
 let errores = 0
