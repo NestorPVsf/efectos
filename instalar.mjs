@@ -62,7 +62,7 @@ async function instalar() {
     arrancar()
   }
   const {default: puppeteer,PUPPETEER_REVISIONS} = await import('puppeteer-core')
-  const {install, Browser} = await import('@puppeteer/browsers')
+  const {install, Browser, computeExecutablePath} = await import('@puppeteer/browsers')
   const {abrirChrome} = await import('./motor.mjs')
   const registro = '.local/chrome.txt'
   async function probar(exe) {
@@ -76,10 +76,14 @@ async function instalar() {
     finally { await browser.close() }
     fs.writeFileSync(registro,exe)
   }
-  // El que funcionó la última vez, el del equipo y, si ninguno arranca, una descarga.
+  const browser = Browser.CHROMEHEADLESSSHELL
+  const buildId = PUPPETEER_REVISIONS[browser]
+  const propio = computeExecutablePath({cacheDir:local, browser, buildId})
+  // El que funcionó la última vez, el del equipo y la descarga propia; si ninguno arranca, se descarga.
   const candidatos = []
   if (fs.existsSync(registro)) candidatos.push(() => fs.readFileSync(registro,'utf8'))
   if (!process.argv.includes('--chrome-local')) candidatos.push(() => puppeteer.executablePath('chrome'))
+  if (fs.existsSync(propio)) candidatos.push(() => propio)
   let disponible = false
   for (const candidato of candidatos) {
     try { await probar(await candidato()); disponible = true; break }
@@ -87,11 +91,10 @@ async function instalar() {
   }
   if (!disponible) {
     console.log('Descargando Chrome Headless Shell…')
-    const browser = Browser.CHROMEHEADLESSSHELL
     consejo = 'No he podido descargar Chrome: '+SIN_RED
     // Una descarga cortada deja la carpeta a medias y bloquea la siguiente.
     fs.rmSync(path.join(local,browser), {recursive:true, force:true})
-    const chrome = await install({cacheDir:local, browser, buildId:PUPPETEER_REVISIONS[browser]})
+    const chrome = await install({cacheDir:local, browser, buildId})
     consejo = process.platform === 'linux'
       ? 'Chrome no arranca: en Linux instala Google Chrome desde google.com/chrome y repite «node instalar.mjs».'
       : 'Chrome no arranca en este equipo: reinícialo y repite «node instalar.mjs».'
@@ -125,6 +128,7 @@ instalar().catch(e => {
     if (fs.lstatSync(local).isDirectory())
       fs.writeFileSync(path.join(local,'ultimo-error.txt'), [e.stack || e,e.stdout,e.stderr].join('\n'))
   } catch {}
-  console.error(e.code==='ENOSPC' ? 'No queda espacio en el disco: libera unos gigas y repite «node instalar.mjs».' : consejo)
+  const sinEspacio = /ENOSPC|\bnospc\b|no space left/i.test([e?.code,e?.message,e?.stderr,e?.stdout].join('\n'))
+  console.error(sinEspacio ? 'No queda espacio en el disco: libera unos gigas y repite «node instalar.mjs».' : consejo)
   process.exitCode=1
 })
