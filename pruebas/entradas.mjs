@@ -275,6 +275,71 @@ casos['dos órdenes a la vez no se pisan']=async()=>{
   for(const r of hechos) revisar(r,{ancho:96,alto:96,segundos:2,fps:10,audio:null})
 }
 
+const efectos=(...args)=>{
+  const r=spawnSync(process.execPath,[path.join(raiz,'efectos.mjs'),...args],{encoding:'utf8',timeout:120000})
+  assert.equal(r.status,0,r.stdout+r.stderr)
+  return r.stdout
+}
+casos['lo provisional va junto al vídeo y limpiar lo borra']=async()=>{
+  const dir=path.join(carpeta,'una tarea'), rev=path.join(dir,'.efectos-revision')
+  fs.mkdirSync(rev,{recursive:true})
+  const f=path.join(dir,'mi vídeo.mp4')
+  ff(...imagen(96,96,10,2),...h264,f)
+  const json=path.join(rev,'ajustes.json')
+  fs.writeFileSync(json,JSON.stringify(breve))
+  const temporales=()=>fs.readdirSync(os.tmpdir()).filter(n=>n.startsWith('efectos-revision-')||n.startsWith('efectos-hoja-'))
+  const antes=temporales()
+  for(const dicho of [efectos('revisar',f),efectos('lista',f,json)]){
+    const imagen=/^Revisión \(.*?\): (.*?)\r?$/m.exec(dicho)[1]
+    assert.equal(path.dirname(imagen),rev)
+    assert(fs.statSync(imagen).size>0)
+  }
+  assert.deepEqual(temporales(),antes,'Quedó algo en el temporal del sistema')
+  efectos('limpiar',f)
+  assert.deepEqual(fs.readdirSync(dir).sort(),['mi vídeo-lista.mp4','mi vídeo.mp4'])
+}
+
+casos['corregir sustituye solo la copia propia']=async()=>{
+  const dir=path.join(carpeta,'otra tarea')
+  fs.mkdirSync(dir)
+  const f=path.join(dir,'toma.mp4'), ajena=path.join(dir,'toma-lista.mp4')
+  ff(...imagen(96,96,10,2),...h264,f)
+  fs.writeFileSync(ajena,'de antes')
+  const original=fs.readFileSync(f)
+  const hay=()=>fs.readdirSync(dir).filter(n=>n.endsWith('.mp4')).sort()
+  const mala=await render('lista',f,breve)
+  const buena=await render('lista',f,{...breve,corrige:path.basename(mala)})
+  assert.deepEqual(hay(),['toma-lista-3.mp4','toma-lista.mp4','toma.mp4'])
+  // Ni un archivo que ya estaba, ni el original, ni el vídeo de partida cuando es una copia de antes.
+  for(const corrige of ['toma-lista.mp4','toma.mp4']) await render('lista',f,{...breve,corrige})
+  await render('lista',buena,{...breve,corrige:path.basename(buena)})
+  assert(fs.existsSync(buena),'Borró el vídeo de partida')
+  // Entregada y limpiada, ya no se toca.
+  efectos('limpiar',f)
+  await render('lista',f,{...breve,corrige:path.basename(buena)})
+  assert(fs.existsSync(buena),'Borró una copia entregada')
+  assert.equal(fs.readFileSync(ajena,'utf8'),'de antes')
+  assert.deepEqual(fs.readFileSync(f),original)
+}
+
+casos['anillo: por detrás las letras se ven en espejo y más oscuras']=async()=>{
+  const letras=[], pila=[]
+  let estado={x:1,filter:'none'}, detras=true
+  const c=new Proxy({
+    save:()=>pila.push({...estado}), restore:()=>{ estado=pila.pop() }, scale:x=>{ estado.x*=x },
+    set filter(v){ estado.filter=v }
+  },{get:(o,k)=>k in o?o[k]:()=>{}, set:(o,k,v)=>{ if(k==='filter') estado.filter=v; return true }})
+  const entorno={c,p:{palabra:'LETRAS',desplazamiento:0},W:1080,H:1920,u:.5,a:1,zoom:1,claro:'#FFFFFF',cream:'#FFFFFF',ink:'#000000',
+    cl:v=>Math.max(0,Math.min(1,v)), ease:v=>Math.max(0,Math.min(1,v)), box:()=>{},
+    txt:()=>letras.push({detras,x:estado.x,filter:estado.filter}), cut:()=>{ detras=false }}
+  new Function(...Object.keys(entorno),leer('efectos/orbit-ring/composicion.js'))(...Object.values(entorno))
+  for(const lado of [true,false]) assert(letras.some(l=>l.detras===lado),'No hay letras en los dos lados')
+  for(const l of letras){
+    assert.equal(l.x<0,l.detras,(l.detras?'Detrás':'Delante')+' la letra sale mal orientada')
+    assert.equal(/brightness\(0?\.\d+\)/.test(l.filter),l.detras,'Solo lo de detrás va oscurecido')
+  }
+}
+
 const espera=ms=>new Promise(ok=>setTimeout(ok,ms))
 const provisionales=()=>fs.readdirSync(carpeta).filter(n=>n.includes('sin-terminar'))
 casos['cerrar de golpe: la siguiente orden recoge lo que quedó']=async()=>{

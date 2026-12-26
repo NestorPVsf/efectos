@@ -1,5 +1,4 @@
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import {borrar} from './borrar.mjs'
 import {Aviso,ff,fotograma,raiz,sondear} from './motor.mjs'
@@ -77,10 +76,10 @@ export function hoja(clip,destino,desde=0,hasta,elegidos) {
   // Nada más allá del último fotograma: la hoja diría un segundo que no es el que enseña.
   const ultimo=Math.max(0,info.duracion-1.5/info.fps)
   const tiempos=(elegidos??instantes(desde,hasta??info.duracion,6)).map(t=>Math.min(t,ultimo))
-  const apaisado=info.ancho>info.alto, carpeta=fs.mkdtempSync(path.join(os.tmpdir(),'efectos-hoja-'))
+  const apaisado=info.ancho>info.alto, carpeta=fs.mkdtempSync(path.join(path.dirname(destino),'hoja-'))
   try {
     tiempos.forEach((t,i)=>fs.writeFileSync(path.join(carpeta,i+'.jpg'),fotograma(clip,t,apaisado?640:360,info)))
-    // Un «%» en la ruta temporal se toma como parte del patrón: se escribe doble.
+    // Un «%» en la ruta se toma como parte del patrón: se escribe doble.
     const columnas=apaisado?2:3
     ff('-i',path.join(carpeta.replaceAll('%','%%'),'%d.jpg'),
       '-vf','tile='+columnas+'x'+Math.ceil(tiempos.length/columnas)+':padding=8:color=white',

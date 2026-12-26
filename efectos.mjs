@@ -127,10 +127,36 @@ export async function preparar(browser,dir,p,W,H,total,clip,letra) {
   return page
 }
 
-// La hoja va al temporal del sistema: junto al vídeo solo queda el MP4.
+// Lo provisional de una tarea (ajustes, imágenes de revisión y apuntes de las copias hechas) va junto al
+// vídeo y no al temporal del sistema: allí el asistente no puede leer ni borrar sin pedir permiso.
+const REVISION='.efectos-revision'
+const provisional=video=>path.join(path.dirname(path.resolve(video)),REVISION)
+const sello=f=>{ const s=fs.statSync(f); return s.size+':'+s.mtimeMs }
+
+// «corrige»: quita la copia que la nueva reemplaza. Solo una que este script apuntó y que sigue igual,
+// y nunca el vídeo de partida.
+function sustituir(anterior,clip) {
+  try {
+    const viejo=path.resolve(path.dirname(clip),anterior), dir=provisional(clip)
+    const apunte=path.join(dir,path.basename(viejo)+'.copia')
+    const [a,b]=[viejo,clip].map(f=>fs.statSync(f,{bigint:true}))
+    if(path.dirname(viejo)!==path.dirname(clip)||a.ino===b.ino&&a.dev===b.dev||fs.readFileSync(apunte,'utf8')!==sello(viejo)) throw Error()
+    fs.unlinkSync(viejo)
+    fs.unlinkSync(apunte)
+    console.log('Copia anterior sustituida: '+path.basename(viejo))
+  } catch { console.log('AVISO: no he borrado «'+anterior+'»: no es una copia que yo haya hecho en esta tarea, ha cambiado o está abierta.') }
+}
+
+function limpiar(video) {
+  if(!video) throw new Aviso('Falta el vídeo: escribe node efectos.mjs limpiar "ruta del vídeo".')
+  const dir=provisional(video)
+  if(fs.existsSync(dir)) borrar(dir)
+}
+
 function revisar(video,desde,hasta,elegidos) {
   if(!video) throw new Aviso('Falta el vídeo: escribe node efectos.mjs revisar "ruta del vídeo".')
-  const imagen=path.join(os.tmpdir(),'efectos-revision-'+process.pid+'-'+Date.now()+'.jpg')
+  const imagen=path.join(provisional(video),'revision-'+process.pid+'-'+Date.now()+'.jpg')
+  fs.mkdirSync(path.dirname(imagen),{recursive:true})
   const tiempos=hoja(path.resolve(video),imagen,desde,hasta,elegidos)
   console.log('Revisión (segundos '+tiempos.join(', ')+'): '+imagen)
 }
@@ -255,6 +281,11 @@ export async function render(nombre,entrada,params={}) {
     await browser?.close()
   }
   console.log(destino+' ('+((Date.now()-inicio)/1000).toFixed(1)+' s)')
+  try {
+    fs.mkdirSync(provisional(clip),{recursive:true})
+    fs.writeFileSync(path.join(provisional(clip),path.basename(destino)+'.copia'),sello(destino))
+  } catch {}
+  if(params.corrige) sustituir(String(params.corrige),clip)
   // El MP4 ya está hecho: si falla la imagen de revisión no se pierde.
   try {
     const hasta=p.entrada+p.duracion
@@ -275,6 +306,7 @@ if(process.argv[1]&&real(process.argv[1])===real(fileURLToPath(import.meta.url))
   const [nombre,clip,json]=process.argv.slice(2)
   try {
     if(nombre==='revisar') revisar(clip)
+    else if(nombre==='limpiar') limpiar(clip)
     else if(nombre==='web') await bajarWeb(ajustes(clip??''))
     else if(nombre==='marca') await ordenar(clip,ajustes)
     else await render(nombre,clip,json?ajustes(json):{})
