@@ -1,28 +1,35 @@
 # /efectos
 
-Ponle un efecto a un vídeo desde Claude Code en Windows, Mac o Linux. El vídeo se procesa en tu equipo.
+[English](README.en.md)
 
-**Para instalarlo**, pega el enlace de este repositorio en Claude Code y dile «instala esto». Después prueba a escribir
+![Antes y después de tres efectos en un vídeo vertical: detras pone la palabra HOY por detrás de la persona, foco oscurece el fondo y lista va marcando tres tareas](galeria/portada.gif)
+
+Catorce efectos para tus vídeos, con los textos en español. Se los pides a [Claude Code](https://code.claude.com/docs/en/overview), el programa de Anthropic al que escribes lo que quieres y él lo hace en tu ordenador. Funciona en Windows, Mac y Linux.
+
+El vídeo se monta en tu equipo y el original no se toca. Para colocar el texto y revisar el resultado, Claude mira unos cuantos fotogramas, así que esas imágenes sí se envían a Anthropic, como cualquier cosa que le enseñes.
+
+<sub>Vídeo del ejemplo: [Cheerful smiling woman looking straight at the camera](https://mixkit.co/free-stock-video/cheerful-smiling-woman-looking-straight-at-the-camera-43828/), de Mixkit, con [Mixkit Stock Video Free License](https://mixkit.co/license/#videoFree). Recortado en vertical y con la pared alargada por arriba para dejar sitio a la palabra.</sub>
+
+## Instalarlo
+
+Necesitas Claude Code, que pide una cuenta de pago (el plan gratuito de Claude no lo incluye).
+
+Abre Claude Code, pega el enlace de este repositorio y escribe «instala esto». La primera vez hace falta internet y 1,5 GB libres, y puede tardar varios minutos. En Linux, si el instalador dice que Chrome no arranca, instala Google Chrome y repite. Si después Claude Code no reconoce `/efectos`, abre una sesión nueva.
+
+## Pedir un efecto
+
+Escribe `/efectos`, el nombre del efecto y tu vídeo (el nombre del archivo o su ruta):
 
 ```text
 /efectos foco mi-video.mp4
 /efectos detras "mi viaje.mp4" con la palabra VACACIONES desde el segundo 2
 ```
 
-Busca **mi-video-foco.mp4** junto al original. Si ya existe, la copia lleva un número. Se conservan el encuadre, la duración y el sonido. Si el vídeo es mudo, sigue mudo.
+La copia aparece junto al original, por ejemplo **mi-video-foco.mp4**. Si ya existe, lleva un número. Se conservan el encuadre, la duración y el sonido.
 
-### Qué vídeos sirven
+Claude revisa el resultado antes de dártelo y lo repite si un rótulo tapa la cara o algo no se lee. Aun así, míralo tú: a veces no sale bien a la primera.
 
-Puedes usar el vídeo tal como sale del iPhone o de Android, una grabación de pantalla o un archivo MP4, MOV o WebM. No hace falta convertirlo antes. La copia es siempre un MP4 (H.264 y AAC):
-
-- El HDR del móvil se pasa a color normal para que no se vea lavado.
-- Si los fotogramas van a ritmo variable, quedan a ritmo fijo y el sonido sigue en su sitio. Por encima de 60 por segundo se entregan 60.
-- El sonido AAC se copia; los demás formatos se convierten. La copia lleva una sola pista.
-- foco, detras, cifras y orbita duran como mucho 60 segundos si no pides otra cosa.
-
-Si algo falla, verás una frase que dice qué hacer.
-
-### Elige un efecto
+## Los 14 efectos
 
 | Cristal | Lista | Línea de tiempo | Titulares |
 |---|---|---|---|
@@ -34,27 +41,47 @@ Si algo falla, verás una frase que dice qué hacer.
 | **Órbita** | **Seguir** | | |
 | ![orbita](galeria/orbita.jpg) | ![seguir](galeria/seguir.jpg) | | |
 
-Foco, detrás, cifras y órbita separan a la persona del fondo. Funcionan sin tarjeta gráfica y avisan de cuánto queda. Elige un plano con buena luz y una silueta clara.
+| Escribe | Qué hace |
+|---|---|
+| `cristal` | Tres paneles flotantes con tus datos |
+| `lista` | Una lista de tareas que se van marcando |
+| `linea-tiempo` | Miniaturas del vídeo y un cabezal que avanza |
+| `titulares` | Cuatro portadas que repiten una palabra |
+| `interruptores` | Tres botones que se encienden |
+| `congelar` | La imagen se para y el sonido sigue |
+| `clasificacion` | Un podio |
+| `grafico` | Barras animadas |
+| `barrido` | Una transición de color |
+| `foco` | Oscurece el fondo y deja iluminada a la persona |
+| `detras` | Una palabra grande por detrás de la persona |
+| `cifras` | Dos tarjetas con números |
+| `orbita` | Fotos del vídeo giran alrededor de la persona |
+| `seguir` | Imita el toque en un botón de seguir. No conecta con ninguna red |
 
-Claude mira varios fotogramas del resultado antes de dártelo y repite si un rótulo tapa la cara o algo no se lee. En detrás, el texto sale grande, centrado en ti y con tu cabeza tapando un poco las letras por abajo. Queda mejor con una palabra corta y con algo de aire por encima de la cabeza.
+Los textos y los números que salen en pantalla son los que tú le digas. Si solo quieres probar un efecto, usa textos de ejemplo.
 
-### Con tu marca
+`foco`, `detras`, `cifras` y `orbita` separan a la persona del fondo. No piden tarjeta gráfica, tardan más que los otros y avisan de cuánto queda. Salen mejor con buena luz y una silueta clara. Sin decir otra cosa, duran como mucho 60 segundos.
 
-Dilo una vez y todos los efectos saldrán con tus colores, tu letra y tu logotipo:
+`detras` es el más exigente: queda bien con la persona quieta, aire por encima de la cabeza y una palabra corta.
 
-```text
-/efectos usa mis colores, verde #0F5C4A y coral #FF7A59, y la letra Poppins
-/efectos coge los colores y la letra de mi web, www.example.com
-/efectos este es mi logotipo: logo.png
-```
+## Qué vídeos sirven
 
-![Los mismos efectos antes y después de guardar una marca inventada](galeria/marca.jpg)
+MP4, MOV o WebM, también una grabación de pantalla. No hace falta convertir nada antes. La copia es siempre un MP4 (H.264 y AAC).
 
-Si un color no se lee bien, se aclara o lleva un borde, y te lo dice. La letra puede ser un archivo tuyo o cualquiera de Google Fonts. El logotipo solo aparece en seguir y en gráfico.
+- Está preparado para el vídeo de móvil: pasa el HDR a color normal, respeta el giro y fija el ritmo cuando los fotogramas van desiguales (60 por segundo como mucho).
+- El sonido AAC se copia y los demás formatos se convierten. La copia lleva una sola pista. Si el vídeo es mudo, sigue mudo.
 
-La marca se guarda en la carpeta `.efectos` de tu usuario, así que sigue ahí aunque actualices o reinstales. Para cambiarla o dejar de usarla, pídelo igual: «enséñame mi marca», «cambia el coral por un azul», «este vídeo, sin mi marca» o «quita mi marca».
+Si algo falla, verás una frase que dice qué hacer.
 
-### Instalación para Claude Code
+## Qué está sin probar
+
+- No se ha probado con archivos grabados por un iPhone o un Android reales, solo con vídeos que imitan sus formatos.
+- En Mac, las pruebas automáticas usan un dibujo. Con vídeos de personas se ha probado en Windows y en Linux.
+- Los rótulos no detectan caras, salvo `detras` y `cifras`, que miran la silueta. En un primer plano muy cerrado, pídele que mueva el rótulo.
+
+El detalle, con tiempos, está en el [informe de pruebas](INFORME.md).
+
+## Instalación para Claude Code
 
 Guarda el repositorio completo en `~/.claude/skills/efectos/`, con `SKILL.md` en la raíz (con `git clone` o descomprimiendo el ZIP del repositorio). En Windows, `~` es la carpeta del usuario. Respeta las copias existentes. Comprueba Node.js ≥ 22.19 y npm. Si faltan, instala Node LTS con el gestor del equipo o indica en una frase qué falta. Ejecuta `node instalar.mjs` en esa carpeta. La primera vez necesita internet y 1,5 GB libres, y puede tardar varios minutos. En Linux, si el instalador dice que Chrome no arranca, instala Google Chrome y repite. Si el comando no aparece, abre otra sesión de Claude Code.
 
