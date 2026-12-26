@@ -9,7 +9,7 @@ const k=.76+.24*a+.036*Math.sin(Math.PI*cl(u*4))
 c.scale(k,k)
 for(const frente of [false,true]){
  // The far half of a real ring shows its inside face: darker, with mirrored glyphs.
- c.save();if(!frente)c.filter='brightness(.55)'
+ c.save();if(!frente)c.filter='brightness(.77)'
  c.beginPath();c.ellipse(0,0,radio,alto,0,frente?0:Math.PI,frente?Math.PI:vuelta)
  c.lineWidth=4*zoom;c.strokeStyle=claro+'bc';c.stroke()
  for(let i=0;i<3*n;i++){
