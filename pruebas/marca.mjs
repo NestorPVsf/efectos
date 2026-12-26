@@ -167,10 +167,13 @@ bien(pedir({letra:null,logo:null})); assert.deepEqual(Object.keys(guardada()),['
   const bomba=Buffer.alloc(64); Buffer.from('89504e470d0a1a0a0000000d49484452','hex').copy(bomba); bomba.writeUInt32BE(30000,16); bomba.writeUInt32BE(30000,20)
   fs.writeFileSync(en('bomba.png'),bomba); mal(/demasiados píxeles/,pedir({logo:en('bomba.png')}))
   fs.writeFileSync(en('dentro.svg'),LUNA.replace('</svg>','<image href="data:image/png;base64,'+bomba.toString('base64')+'"/></svg>')); mal(/imágenes dentro/,pedir({logo:en('dentro.svg')}))
-  for(const tipo of ['png','jpg','webp']) {
+  for(const tipo of ['png','jpg']) {
     ff('-f','lavfi','-i','color=red:size=322x98','-frames:v','1',en('medir.'+tipo))
     assert.deepEqual(medirImagen(fs.readFileSync(en('medir.'+tipo))),{tipo,ancho:322,alto:98})
   }
+  // Las tres clases de WebP; el FFmpeg de Mac no sabe crearlas, así que van sus cabeceras.
+  for(const cabecera of ['UklGRqAAAABXRUJQVlA4IJQAAAAwCwCdASpCAWIA','UklGRiIAAABXRUJQVlA4TBUAAAAvQUEYAAcQ/Y/+','UklGRsQAAABXRUJQVlA4WAoAAAAQAAAAQQEAYQAA'])
+    assert.deepEqual(medirImagen(Buffer.from(cabecera,'base64')),{tipo:'webp',ancho:322,alto:98})
   assert.deepEqual(Object.keys(guardada()),['colores'],'Un error cambió la marca')
 }
 {
