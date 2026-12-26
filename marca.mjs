@@ -110,7 +110,9 @@ export function vestir(marca,color) {
 // Un archivo que da la persona. Nunca llega aquí nada escrito en una web: eso solo se descarga.
 function suyo(ruta,que) {
   // En Windows, abrir \\equipo\carpeta manda la contraseña cifrada de la persona a ese equipo.
-  if([ruta,path.resolve(ruta)].some(r=>/^\s*[\\/]{2}/.test(r))) throw new Aviso('No abro archivos de red: copia '+que+' a tu equipo y repite.')
+  if([ruta,path.resolve(ruta)].some(r=>/^\s*([\\/]{2}|[\\/]\?\?[\\/])/.test(r))) throw new Aviso('No abro archivos de red: copia '+que+' a tu equipo y repite.')
+  // Nombres que Windows reserva para dispositivos: no son archivos.
+  if(/(^|[\\/])(con|prn|aux|nul|com\d|lpt\d)(\.[^\\/]*)?$/i.test(ruta)) throw new Aviso('«'+ruta+'» no es un archivo: cambia el nombre y repite.')
   let datos
   try { datos=leerArchivo(ruta,TOPE,('El archivo de '+que).replace('de el ','del ')) }
   catch(e) { throw e instanceof Aviso?e:new Aviso('No puedo leer «'+ruta+'»: comprueba que tienes permiso para abrirlo y repite.',e.stack) }
@@ -247,6 +249,7 @@ async function guardar(cambios) {
   for(const [k,v] of Object.entries({letra,logo})) if(v!=null&&!esTexto(v)) throw new Aviso('En «'+k+'» escribe un texto entre comillas.')
   for(const [k,v] of Object.entries({archivoLetra,archivoLogo})) if(v!==undefined&&!esTexto(v)) throw new Aviso('En «'+k+'» escribe la ruta del archivo entre comillas.')
   if(letra&&archivoLetra||logo&&archivoLogo) throw new Aviso('Elige una sola letra y un solo logotipo: o el archivo de la persona o lo de internet.')
+  if([archivoLetra,archivoLogo].some(v=>/^https?:\/\//i.test(v??''))) throw new Aviso('Eso es una dirección de internet: ponla en «logo», no en «archivoLogo».')
   if(logo&&!/^https:\/\//i.test(logo)) throw new Aviso('En «logo» escribe la dirección completa, que empiece por https://. Si la persona te ha dado el archivo, usa «archivoLogo».')
   for(const k of Object.keys(cambios)) if(cambios[k]===null) delete marca[k]
   if(colores) marca.colores=[...new Set(colores.map(c=>c.toUpperCase()))]

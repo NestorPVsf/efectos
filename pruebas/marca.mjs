@@ -173,7 +173,7 @@ bien(pedir({letra:null,logo:null})); assert.deepEqual(Object.keys(guardada()),['
   const funciones=['statSync','lstatSync','openSync','readFileSync','existsSync','realpathSync','accessSync'], reales=funciones.map(k=>fs[k]), tocados=[]
   funciones.forEach((k,i)=>{ fs[k]=(...a)=>{ if(/cebo/.test(String(a[0]))) tocados.push(k+' '+a[0]); return reales[i](...a) } })
   try {
-    const red=['//equipo/cebo.png','\\\\equipo\\cebo.png','/\\equipo/cebo.png','\\/equipo\\cebo.png','\\\\?\\C:\\cebo.png','\\\\?\\UNC\\equipo\\cebo.png','\\\\.\\cebo.png']
+    const red=['//equipo/cebo.png','\\\\equipo\\cebo.png','/\\equipo/cebo.png','\\/equipo\\cebo.png','\\\\?\\C:\\cebo.png','\\\\?\\UNC\\equipo\\cebo.png','\\\\.\\cebo.png','\\??\\UNC\\equipo\\cebo.png','/??/UNC/equipo/cebo.png']
     const local=['/imagenes/cebo.png','./cebo.png','../cebo.png','cebo.png','C:\\cebo.png','file:///cebo.png','https:\\\\equipo\\cebo.png',' //equipo/cebo.png']
     await web(()=>Error('no debería pedir nada'),async()=>{
       for(const ruta of [...red,...local]) {
@@ -189,6 +189,8 @@ bien(pedir({letra:null,logo:null})); assert.deepEqual(Object.keys(guardada()),['
     await assert.rejects(async()=>ordenar('x',()=>({archivoLogo:en('cebo.png')})),/No encuentro el logotipo/)
     assert.equal(tocados.length,1,'La prueba no ve quién toca el disco')
   } finally { funciones.forEach((k,i)=>{ fs[k]=reales[i] }) }
+  for(const k of ['CON','nul.png','C:\\fotos\\COM1.svg']) mal(/no es un archivo/,pedir({archivoLogo:k}))
+  mal(/dirección de internet/,pedir({archivoLogo:'https://panaderia.example/l.png'}))
   mal(/una sola letra/,pedir({logo:'https://panaderia.example/l.png',archivoLogo:en('luna ñ.svg')}))
   mal(/entre una y diez/,bajar({direcciones:[]}))
   console.log('OK descargas con límites')
