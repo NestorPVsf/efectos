@@ -4,20 +4,24 @@ import path from 'node:path'
 import {createHash} from 'node:crypto'
 import {fileURLToPath} from 'node:url'
 import {borrar} from './borrar.mjs'
-import {abrirChrome,Aviso,codificar,explicar,fotograma,fotogramas,leer,raiz,sondear,ff} from './motor.mjs'
+import {abrirChrome,Aviso,codificar,esFoto,explicar,fotograma,fotogramas,leer,raiz,sondear,ff} from './motor.mjs'
 import {colocar,hoja,medida,mirarTandas} from './mirar.mjs'
 import {bajarWeb} from './descargas.mjs'
 import {describir,leerMarca,ordenar,vestir} from './marca.mjs'
 
+const siluetas={
+  clones:'clone-row',codigo:'code-body',torre:'head-stack',enfoque:'rack-focus',
+  tunel:'dolly-zoom',boceto:'sketch-words',soplar:'blow-away'
+}
 export const alias={
   cursor:'live-cursor',reloj:'day-dial',teclado:'predict-keys',anillo:'orbit-ring',
   comentario:'comment-drop','nota-de-voz':'voice-note',contador:'post-wall',
   cristal:'glass-widgets',lista:'todo','linea-tiempo':'timeline',titulares:'match-cut',
   interruptores:'apple-toggles',congelar:'freeze-frame',clasificacion:'tier-list',
   grafico:'glass-graph',barrido:'grade-wipe',foco:'spotlight',detras:'text-behind',
-  cifras:'over-the-shoulder',orbita:'orbit',seguir:'follow'
+  cifras:'over-the-shoulder',orbita:'orbit',seguir:'follow',...siluetas
 }
-export const conRecorte=['foco','detras','cifras','orbita']
+export const conRecorte=['foco','detras','cifras','orbita',...Object.keys(siluetas)]
 conRecorte.push('cursor','reloj','anillo')
 
 // Energía por barra del tramo audible, incluida la espera si el audio empieza tarde.
@@ -40,7 +44,8 @@ function onda(clip,audios,p) {
 // Separar la silueta cuesta mucho: sin duración pedida, como mucho un minuto.
 export const TOPE=60
 // Margen de los valores de color: fuera de él sale un vídeo negro, quemado o ilegible.
-const RANGOS={brillo:[.5,2],contraste:[.5,2],saturacion:[0,3],oscuridad:[0,1]}
+const RANGOS={brillo:[.5,2],contraste:[.5,2],saturacion:[0,3],oscuridad:[0,1],
+  copias:[1,5],desenfoque:[10,60],aumento:[1.1,2.5]}
 
 // Da nombre definitivo sin pisar nada, aunque otra orden esté publicando a la vez.
 export function publicar(parcial,base) {
@@ -79,6 +84,8 @@ export async function preparar(browser,dir,p,W,H,total,clip,letra) {
     .replace('@FX@',()=>leer(dir+'/composicion.js'))
     .replace('@PARAMS@',()=>JSON.stringify(p).replaceAll('<','\\u003c'))
   await page.setContent(html)
+  if(Object.values(siluetas).includes(path.basename(dir)))
+    await page.addScriptTag({path:path.join(raiz,'silueta.js')})
   await page.addScriptTag({path:path.join(raiz,'node_modules/gsap/dist/gsap.min.js')})
   await page.evaluate(d=>{
     window.__timelines={main:gsap.timeline({paused:true}).to(clock,{t:d,duration:d,ease:'none'})}
@@ -136,12 +143,12 @@ export async function render(nombre,entrada,params={}) {
   const marca=params.marca===false?null:leerMarca()
   const p={...plantilla,...marca?.colores&&{color:marca.colores[0]},...params,fps,fotos:plantilla.fotos}
   const recorta=conRecorte.includes(key)
-  p.entrada=params.entrada??Math.min(plantilla.entrada,total*.42)
+  const nuevo=Object.hasOwn(siluetas,key)
+  p.entrada=params.entrada??(key==='soplar'?Math.max(0,total-(params.duracion??plantilla.duracion)):Math.min(plantilla.entrada,total*.42))
   if(!Number.isFinite(p.entrada)||p.entrada<0||p.entrada>=total)
     throw new Aviso('El vídeo dura '+total.toFixed(1)+' s: elige un segundo de inicio anterior.')
   const quedan=total-p.entrada
-  p.duracion=params.duracion??(recorta?Math.min(quedan,TOPE):quedan)
-  if(params.duracion===undefined && plantilla.duracion)p.duracion=plantilla.duracion
+  p.duracion=params.duracion??plantilla.duracion??(recorta?Math.min(quedan,TOPE):quedan)
   if(!Number.isFinite(p.duracion)||p.duracion<=0) throw new Aviso('La duración tiene que ser un número de segundos mayor que cero.')
   p.duracion=Math.min(p.duracion,quedan)
   if(!/^#[\da-f]{6}$/i.test(p.color)) throw new Aviso('Escribe el color como #RRGGBB, por ejemplo #FFC740.')
@@ -154,6 +161,13 @@ export async function render(nombre,entrada,params={}) {
     if(rango&&!(p[k]>=rango[0]&&p[k]<=rango[1])) throw new Aviso('En «'+k+'» usa un número entre '+rango[0]+' y '+rango[1]+'.')
   }
   if(key==='detras'&&!String(p.palabra).trim()) throw new Aviso('Escribe la palabra que va detrás.')
+  if(key==='clones'&&!Number.isInteger(p.copias)) throw new Aviso('Usa un número entero de copias.')
+  if(key==='codigo'&&(typeof p.signos!=='string'||!p.signos.trim())) throw new Aviso('Escribe los signos del código.')
+  if(key==='torre'||key==='boceto'){
+    const textos=key==='torre'?p.items:[p.palabra]
+    if(textos.some(s=>typeof s!=='string'||!s.trim())||textos.join(' ').trim().split(/\s+/).length>3)
+      throw new Aviso('Usa hasta tres palabras en total y rellena cada rótulo.')
+  }
   if(key==='detras'&&params.desplazamiento!==undefined) console.log('AVISO: en detras el texto se coloca solo; «desplazamiento» no se aplica.')
   p.marca=marca?vestir(marca,params.color):undefined
   if(key==='nota-de-voz')p.onda=onda(clip,info.audios,p)
@@ -175,7 +189,19 @@ export async function render(nombre,entrada,params={}) {
   try {
     browser=await abrirChrome()
     const page=await preparar(browser,dir,p,W,H,total,clip,marca?.letra?.datos)
-    if(recorta) red=await (await import('./recorte.mjs')).recortador(p.motor)
+    if(key==='soplar' && p.fondo){
+      try {
+        const foto=path.resolve(p.fondo)
+        if(!esFoto(foto)) throw Error()
+        await page.evaluate(async datos=>{
+          window.placa=new Image()
+          placa.src='data:image/jpeg;base64,'+datos
+          await placa.decode()
+        },fs.readFileSync(foto,'base64'))
+      } catch { throw new Aviso('En «fondo» indica una foto local JPG, PNG o WebP del sitio vacío.') }
+    }
+    if(nuevo) red=await (await import('./recorte.mjs')).conCache(clip,p.motor)
+    else if(recorta) red=await (await import('./recorte.mjs')).recortador(p.motor)
     if(key==='detras'||key==='cifras') tandas=await colocar(key,page,red,p,clip,info)
     // Colocar puede alargar el texto, así que se cuenta después.
     const activosTotales=Math.ceil(fps*p.duracion)
@@ -188,8 +214,9 @@ export async function render(nombre,entrada,params={}) {
         if(!activo){ yield jpg; i++; continue }
         if(!activos) desde=Date.now()
         const congelado=key==='congelar' && activos>0
-        const src=await page.evaluate((...args)=>cargar(...args),congelado?null:jpg.toString('base64'),recorta)
-        const alfa=src?await red.mascara(src):null
+        const guardada=nuevo && red.leer(i)
+        const src=await page.evaluate((...args)=>cargar(...args),congelado?null:jpg.toString('base64'),recorta&&!guardada)
+        const alfa=guardada||(src?await red.mascara(src,i):null)
         yield await page.evaluate((...args)=>componer(...args),i,alfa)
         i++
         if(++activos===8 && recorta){
