@@ -7,7 +7,7 @@ for(const front of [false,true]){
  c.scale(k,k);c.rotate(.14*Math.cos(angle))
  box(-97,-141,194,282,19,front?gold:cream)
  photo(i,-88,-132,176,220)
- label(s,0,113,31,ink,164)
+ label(s,0,113,31,front?sobre:ink,164)
  c.restore()
  })
  if(!front)cut()

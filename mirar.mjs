@@ -16,12 +16,14 @@ export function mirarTandas(desde,hasta,tandas) {
 }
 
 // La silueta en varios instantes del tramo, para colocar antes de dibujar.
-async function siluetas(page,red,clip,info,desde,hasta) {
+async function siluetas(key,page,red,p,clip,info,desde,hasta) {
   const alfas=[]
   for(const t of instantes(desde,hasta,Math.min(16,Math.max(4,Math.ceil((hasta-desde)*4))))) {
     const src=await page.evaluate((...a)=>cargar(...a),fotograma(clip,t,undefined,info).toString('base64'),true)
     red.reinicia()
     alfas.push(await red.mascara(src))
+    // Con la marca, el color del texto se decide mirando también el fondo.
+    if(key==='detras'&&p.marca?.tinta) await page.evaluate(()=>fondos.push(mask.getImageData(0,0,w,h).data))
   }
   red.reinicia()
   return alfas
@@ -30,7 +32,7 @@ async function siluetas(page,red,clip,info,desde,hasta) {
 export async function colocar(key,page,red,p,clip,info) {
   await page.addScriptTag({path:path.join(raiz,'texto.js')})
   if(key==='cifras') {
-    const alfas=await siluetas(page,red,clip,info,p.entrada,p.entrada+p.duracion)
+    const alfas=await siluetas(key,page,red,p,clip,info,p.entrada,p.entrada+p.duracion)
     const r=await page.evaluate(a=>colocarCifras(a),alfas)
     if(r.delante) console.log('Detrás no se leerían las tarjetas: van delante, abajo.')
     return
@@ -46,9 +48,10 @@ export async function colocar(key,page,red,p,clip,info) {
   }
   const tramo=p.duracion/grupos.length
   for(const [i,palabras] of grupos.entries()) {
-    const desde=p.entrada+i*tramo, alfas=await siluetas(page,red,clip,info,desde,desde+tramo)
+    const desde=p.entrada+i*tramo, alfas=await siluetas(key,page,red,p,clip,info,desde,desde+tramo)
     const r=await page.evaluate((...a)=>colocarTexto(...a),palabras,alfas)
     if(r.ilegible) throw new Aviso('«'+r.texto+'» es demasiado largo para leerse: usa una palabra más corta o sepárala con un espacio.')
+    if(r.color) console.log('AVISO: con ese fondo tu color no se leería en «'+r.texto+'»: '+r.color)
     console.log(r.delante
       ? 'AVISO: «'+r.texto+'» no cabe detrás sin que la persona lo tape. Va delante, abajo. Para que quede detrás, usa otro momento o un texto más corto.'
       : r.solapa ? '«'+r.texto+'» colocado detrás.'

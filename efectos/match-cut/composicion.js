@@ -1,4 +1,4 @@
-const i=Math.min(3,Math.floor(u*4)),bg=[cream,ink,'#ffd9b2','#154643'][i],fg=i%2?cream:ink
+const i=Math.min(3,Math.floor(u*4)),bg=[cream,ink,M.tinte||'#ffd9b2',M.panel||'#154643'][i],fg=i%2?cream:ink
 c.save();c.translate(540,535);c.rotate([-.04,.035,-.02,.04][i])
 box(-458,-175,916,350,4,bg)
 label(p.secciones[i],-410,-124,32,fg,465,'left')
@@ -7,4 +7,4 @@ box(-410,-95,820,5,0,fg)
 txt(p.titulares[i],0,-35,60,fg,817,'center',['Georgia','Inter','Arial','Georgia'][i])
 c.restore()
 box(289,561,502,119,5,gold)
-txt(p.palabra,540,633,108,ink,472)
+txt(p.palabra,540,633,108,sobre,472)

@@ -9,7 +9,7 @@ const MIN_LETRA=.06, MIN_TOTAL=.01
 // Cuánto puede sumar un sitio al valor de su tamaño.
 const EXTRA=.29
 const probeta=lienzo(8,8), glifos=new Map()
-let plan=[], actual=null, peor={letra:0,total:0,t:0,hay:false}
+let plan=[], fondos=[], actual=null, peor={letra:0,total:0,t:0,hay:false}
 const fuente=px=>'900 '+px+'px Any', fuenteRotulo=px=>'700 '+px+'px Inter'
 
 // Como mucho tres palabras a la vez. Una larga va sola.
@@ -174,6 +174,35 @@ function dondeSeLea(opciones,silueta){
   return mejor
 }
 
+// El color de la marca puede ser el mismo que el de la pared de detrás. Si alguna letra se pierde en
+// algún instante, se usa su versión clara y, si tampoco basta, un borde que contrasta con el color.
+const luz=(r,g,b)=>{
+  const [x,y,z]=[r,g,b].map(v=>(v/=255)<=.04045?v/12.92:((v+.055)/1.055)**2.4)
+  return .2126*x+.7152*y+.0722*z
+}
+function teñir(g,mascaras){
+  const s=w/W, letras=[]
+  fondos.forEach((d,k)=>{
+    for(const l of g.lineas) for(const [signo,dx] of l.letras){
+      const q=glifo(signo,g.size*s,fuente,'alphabetic'), x0=Math.round((l.x+dx)*s), y0=Math.round(l.y*s), luces=[]
+      for(let i=0;i<q.length;i+=6){
+        const x=x0+q[i], y=y0+q[i+1], j=y*w+x
+        if(x>=0&&x<w&&y>=0&&y<h&&mascaras[k][j]<128) luces.push(luz(d[4*j],d[4*j+1],d[4*j+2]))
+      }
+      if(luces.length) letras.push(luces)
+    }
+  })
+  // Una letra se pierde si más de una quinta parte se confunde con lo que tiene detrás.
+  const seLee=hex=>{
+    const a=luz(...[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)))
+    return letras.every(luces=>luces.filter(b=>(Math.max(a,b)+.05)/(Math.min(a,b)+.05)<3).length<=luces.length*.2)
+  }
+  if(seLee(gold)) return ''
+  if(claro!==gold&&seLee(claro)){ g.color=claro; return 'sale más claro, '+claro+'.' }
+  g.borde=true
+  return 'lleva un borde para que se distinga.'
+}
+
 // alfas: máscaras (base64) de varios instantes del tramo. El texto queda quieto.
 function colocarTexto(palabras,alfas){
   const mascaras=alfas.map(a=>Uint8Array.fromBase64(a)), silueta=unir(mascaras)
@@ -195,8 +224,10 @@ function colocarTexto(palabras,alfas){
   }
   // Solo parece detrás si la persona lo tapa casi siempre, no en un instante suelto.
   mejor.solapa=!mejor.delante&&casiSiempre(mascaras.map(m=>tapado(m,mejor)))
+  const color=mejor.delante?'':teñir(mejor,mascaras)
+  fondos=[]
   plan.push(mejor)
-  return {texto,delante:mejor.delante,solapa:mejor.solapa,letra:mejor.tapado.letra}
+  return {texto,delante:mejor.delante,solapa:mejor.solapa,letra:mejor.tapado.letra,color}
 }
 
 // Un rótulo de «cifras» en los píxeles del vídeo, con las mismas medidas que usa txt().

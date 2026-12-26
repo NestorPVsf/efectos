@@ -1,7 +1,7 @@
 c.translate(0,55*(1-a))
 glass(120,325,840,374)
 txt(p.titulo,166,391,56,cream,610,'left')
-label(p.items.filter((_,i)=>u>.21+i*.28).length+' / 3',852,390,36,gold,110)
+label(p.items.filter((_,i)=>u>.21+i*.28).length+' / 3',852,390,36,claro,110)
 p.items.forEach((s,i)=>{
  const y=476+80*i,k=ease((u-.21-i*.28)*10)
  box(168,y-25,50,50,25,k?mint:ink,cream)

@@ -3,6 +3,7 @@
 <style>
 @font-face{font-family:Any;src:url(data:font/woff2;base64,@ANY@);font-weight:100 900}
 @font-face{font-family:Inter;src:url(data:font/woff2;base64,@INTER@);font-weight:700}
+@LETRA@
 body{margin:0}
 </style>
 <body><div data-composition-id="main" data-width="@W@" data-height="@H@" data-duration="@D@" data-start="0">
@@ -12,7 +13,9 @@ const p=@PARAMS@, c=document.querySelector('#art').getContext('2d')
 const W=c.canvas.width,H=c.canvas.height, apaisado=W>H
 const zoom=Math.min(W/1080,H/(apaisado?1360:1670))
 const margen=(W/zoom-1080)/2, lateral=Math.min(410,margen*.7)
-const cream='#FFF5E3',gold=p.color,ink='#151320',mint='#7BF5D5'
+// Con marca, gold es su color tal cual (sobre el vídeo) y claro el que se lee encima de un panel.
+const M=p.marca||{}, gold=p.color,claro=M.claro||gold
+const cream=M.tinta?'#FFFFFF':'#FFF5E3',ink=M.tinta||'#151320',mint=M.segundo||'#7BF5D5',sobre=M.sobre||ink
 const cl=x=>Math.min(1,Math.max(0,x)),ease=x=>1-(1-cl(x))**3
 function lienzo(w,h){
  const canvas=document.createElement('canvas')
@@ -21,7 +24,7 @@ function lienzo(w,h){
 }
 const mix=lienzo(W,H), escala=Math.min(1,640/Math.max(W,H))
 const w=Math.round(W*escala),h=Math.round(H*escala),mask=lienzo(w,h)
-const source=new Image(),photos=[]
+const source=new Image(),photos=[],logo=M.logo&&new Image()
 function box(x,y,w,h,r,col,stroke){
  c.beginPath();c.roundRect(x,y,w,h,r);c.fillStyle=col;c.fill()
  if(stroke){c.lineWidth=3;c.strokeStyle=stroke;c.stroke()}
@@ -30,9 +33,10 @@ function glass(x,y,w,h){
  c.save();c.beginPath();c.roundRect(x,y,w,h,38);c.clip();c.resetTransform()
  c.filter='blur('+Math.max(2,18*zoom)+'px)';c.drawImage(source,0,0);c.restore()
  const g=c.createLinearGradient(x,y,x+w,y+h)
- g.addColorStop(0,'#534f55db');g.addColorStop(.52,'#1c1a28e6');g.addColorStop(1,'#302939c9')
+ const tonos=M.tinta?[M.panel+'ee',ink+'f2',M.panel+'ee']:['#534f55db','#1c1a28e6','#302939c9']
+ g.addColorStop(0,tonos[0]);g.addColorStop(.52,tonos[1]);g.addColorStop(1,tonos[2])
  c.save();c.shadowColor='#08031966';c.shadowBlur=30*zoom;c.shadowOffsetY=16*zoom
- box(x,y,w,h,38,g,'#fff5e389');c.restore()
+ box(x,y,w,h,38,g,cream+'89');c.restore()
 }
 const avisos=new Set()
 // Un texto largo se hace más pequeño, nunca se aplasta.
@@ -48,7 +52,14 @@ function txt(str,x,y,size,color=cream,max=930,align='center',face='Any'){
  c.fillStyle=color;c.fillText(str,x,y,max)
 }
 function label(s,x,y,size=35,col=cream,w=800,align='center'){txt(s,x,y,size,col,w,align,'Inter')}
-function amber(y,h){let g=c.createLinearGradient(0,y,0,y+h);g.addColorStop(0,'#ffe6a3');g.addColorStop(.5,gold);g.addColorStop(1,'#ff774a');return g}
+function amber(y,h){let g=c.createLinearGradient(0,y,0,y+h);g.addColorStop(0,M.brillo||'#ffe6a3');g.addColorStop(.5,claro);g.addColorStop(1,M.claro||'#ff774a');return g}
+// El logotipo sobre una ficha que contrasta con él, para que no se pierda encima del panel.
+function ficha(x,y,w,h,r){
+ box(x,y,w,h,r,M.logo.claro?ink:'#FFFFFF')
+ const aire=M.logo.lleno?0:Math.min(w,h)*(r*2>=h?.2:.12), k=(M.logo.lleno?Math.max:Math.min)((w-2*aire)/logo.width,(h-2*aire)/logo.height)
+ c.save();c.beginPath();c.roundRect(x,y,w,h,r);c.clip()
+ c.drawImage(logo,x+(w-logo.width*k)/2,y+(h-logo.height*k)/2,logo.width*k,logo.height*k);c.restore()
+}
 function cut(){
  c.save();c.resetTransform();c.globalAlpha=1;c.globalCompositeOperation='destination-out'
  c.drawImage(mask.canvas,0,0,W,H);c.restore()
