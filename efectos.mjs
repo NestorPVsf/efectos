@@ -13,9 +13,11 @@ export const alias={
   cristal:'glass-widgets',lista:'todo','linea-tiempo':'timeline',titulares:'match-cut',
   interruptores:'apple-toggles',congelar:'freeze-frame',clasificacion:'tier-list',
   grafico:'glass-graph',barrido:'grade-wipe',foco:'spotlight',detras:'text-behind',
-  cifras:'over-the-shoulder',orbita:'orbit',seguir:'follow'
+  cifras:'over-the-shoulder',orbita:'orbit',seguir:'follow',
+  sumergir:'letter-dive',capas:'layer-explode',corte:'blade-slice',billete:'bank-note',
+  impacto:'impact-frame',portada:'press-front',rasgar:'paper-tear'
 }
-export const conRecorte=['foco','detras','cifras','orbita']
+export const conRecorte=['foco','detras','cifras','orbita','capas']
 // Separar la silueta cuesta mucho: sin duración pedida, como mucho un minuto.
 export const TOPE=60
 // Margen de los valores de color: fuera de él sale un vídeo negro, quemado o ilegible.
@@ -55,7 +57,10 @@ export async function preparar(browser,dir,p,W,H,total,clip,letra) {
   const html=leer('base.html').replaceAll('@W@',W).replaceAll('@H@',H).replaceAll('@D@',total)
     .replace('@ANY@',fuente('@fontsource-variable/anybody/files/anybody-latin-wght-normal.woff2'))
     .replace('@INTER@',fuente('@fontsource/inter/files/inter-latin-700-normal.woff2'))
-    .replace('@FX@',()=>leer(dir+'/composicion.js'))
+    .replace('@FX@',()=>{
+      const prensa=dir==='efectos/press-front'||dir==='efectos/paper-tear'
+      return (prensa?leer('efectos/press-front/pagina.js')+'\n':'')+leer(dir+'/composicion.js')
+    })
     .replace('@PARAMS@',()=>JSON.stringify(p).replaceAll('<','\\u003c'))
   await page.setContent(html)
   await page.addScriptTag({path:path.join(raiz,'node_modules/gsap/dist/gsap.min.js')})
@@ -119,7 +124,15 @@ export async function render(nombre,entrada,params={}) {
   if(!Number.isFinite(p.entrada)||p.entrada<0||p.entrada>=total)
     throw new Aviso('El vídeo dura '+total.toFixed(1)+' s: elige un segundo de inicio anterior.')
   const quedan=total-p.entrada
-  p.duracion=params.duracion??(recorta?Math.min(quedan,TOPE):quedan)
+  p.duracion=params.duracion??plantilla.duracion??(recorta?Math.min(quedan,TOPE):quedan)
+  if(plantilla.duracion!==undefined){
+    if(key==='sumergir'&&![p.izquierda,p.derecha].every(l=>typeof l==='string'&&/^\p{L}$/u.test(l)))
+      throw new Aviso('Elige una sola letra a cada lado de la O.')
+    for(const campo of ['titulo','cabecera']) if(campo in plantilla){
+      if(typeof p[campo]!=='string'||!p[campo].trim()||p[campo].trim().split(/\s+/).length>3)
+        throw new Aviso('En «'+campo+'» escribe de una a tres palabras.')
+    }
+  }
   if(!Number.isFinite(p.duracion)||p.duracion<=0) throw new Aviso('La duración tiene que ser un número de segundos mayor que cero.')
   p.duracion=Math.min(p.duracion,quedan)
   if(!/^#[\da-f]{6}$/i.test(p.color)) throw new Aviso('Escribe el color como #RRGGBB, por ejemplo #FFC740.')
@@ -145,7 +158,7 @@ export async function render(nombre,entrada,params={}) {
   const parcial=path.join(temporal,'video.mp4')
   const recoger=()=>{ try { borrar(temporal) } catch {} }
   process.once('exit',recoger)
-  if(recorta && params.duracion===undefined && quedan>TOPE)
+  if(recorta && params.duracion===undefined && plantilla.duracion===undefined && quedan>TOPE)
     console.log('El vídeo es largo: aplico el efecto '+TOPE+' s desde el segundo '+(+p.entrada.toFixed(2))+' y el resto queda igual. Para otro tramo, indica inicio y duración.')
   const inicio=Date.now()
   let browser,red,destino,tandas
