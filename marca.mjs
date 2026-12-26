@@ -43,7 +43,7 @@ export function paleta(colores) {
   const tinta=mover(oscuro??deHsl(h,Math.min(s,.3),.1),-.01,t=>contraste(BLANCO,suelo(t))>=10)
   const legible=c=>mover(c,.01,x=>contraste(x,suelo(tinta))>=3.5)
   const otros=colores.filter(c=>c!==oscuro), claro=legible(otros[0]??oscuro)
-  const tinte=k=>legible(mezcla(claro,luz(claro)>.6?tinta:BLANCO,k))
+  const tinte=k=>legible(luz(claro)>.6?mezcla(claro,tinta,k*.6):mezcla(claro,BLANCO,k))
   return {tinta,panel:panelDe(tinta),claro,brillo:mezcla(claro,BLANCO,.4),
     segundo:otros[1]?legible(otros[1]):tinte(.5),tercero:otros[2]?legible(otros[2]):tinte(.25),
     tinte:mezcla(principal,BLANCO,.8),
