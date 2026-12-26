@@ -30,7 +30,8 @@ export function publicar(parcial,base) {
     try { fs.closeSync(fs.openSync(destino,'wx')) }
     catch(e) { if(e.code==='EEXIST') continue; throw e }
     try { fs.renameSync(parcial,destino); return destino }
-    catch(e) { borrar(destino); throw e }
+    // Solo la reserva vacía: nunca un borrado de carpetas con el nombre del vídeo.
+    catch(e) { fs.unlinkSync(destino); throw e }
   }
 }
 

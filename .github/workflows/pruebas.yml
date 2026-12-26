@@ -44,8 +44,8 @@ jobs:
           printf /no/existe > .local/chrome.txt
           salida=$(node instalar.mjs ${{ matrix.chrome }})
           echo "$salida"
-          # Sin --chrome-local tiene que servir el Chrome del equipo, sin descargar otro.
-          [ -n "${{ matrix.chrome }}" ] || [[ $salida != *"Descargando Chrome"* ]]
+          # Tiene que servir el Chrome del equipo, o el ya descargado, sin bajar otro.
+          [[ $salida != *"Descargando Chrome"* ]]
       - name: Los 14 efectos
         run: npm test
       - name: Causa del fallo

@@ -65,6 +65,7 @@ function prepararCasoChrome(dir,contenidoExe) {
   fs.writeFileSync(path.join(dir,'motor.mjs'),[
     'import fs from \'node:fs\'',
     'export async function abrirChrome(exe) {',
+    '  if (exe && fs.readFileSync(exe,\'utf8\') === \'sin-espacio\') throw Object.assign(Error(\'mkdtemp\'),{code:\'ENOSPC\'})',
     '  if (!exe || fs.readFileSync(exe,\'utf8\') !== \'sirve\') throw Error(\'no arranca\')',
     '  return {',
     '    newPage: async () => ({evaluate: async () => true}),',
@@ -135,6 +136,32 @@ casos['2b: --chrome-local borra y reintenta si la descarga propia no arranca'] =
   assert.ok(!fs.existsSync(testigo),'Debio borrar la descarga rota')
   assert.ok(!fs.existsSync(exe),'Debio borrar el ejecutable roto')
   assert.ok(!fs.existsSync(registro),'No debio registrar un Chrome roto')
+  assert.match(r.stderr,/descargar Chrome/i)
+})
+
+casos['3: sin sitio al probar Chrome no se borra la descarga y se avisa del disco'] = () => conCopia(dir => {
+  const {bin,testigo,preload} = prepararCasoChrome(dir,'sin-espacio')
+  const r = correr(dir,['--import',pathToFileURL(preload).href,'instalar.mjs','--chrome-local'],envConBin(bin))
+  assert.equal(r.status,1,r.stderr)
+  assert.ok(fs.existsSync(testigo),'Borro un Chrome sano por falta de sitio')
+  assert.match(r.stderr,/espacio en el disco/i)
+})
+
+casos['4: si no se puede apuntar el Chrome no dice que esta listo'] = () => conCopia(dir => {
+  const {bin,testigo,preload,registro} = prepararCasoChrome(dir,'sirve')
+  fs.mkdirSync(registro)
+  const r = correr(dir,['--import',pathToFileURL(preload).href,'instalar.mjs','--chrome-local'],envConBin(bin))
+  assert.equal(r.status,1,r.stderr)
+  assert.ok(fs.existsSync(testigo),'Borro un Chrome que arrancaba')
+  assert.match(r.stderr,/No puedo escribir/)
+})
+
+casos['5: una cache de Chrome dañada no deja la instalacion en bucle'] = () => conCopia(dir => {
+  const {bin,preload} = prepararCasoChrome(dir,'sirve')
+  fs.writeFileSync(path.join(dir,'.local',Browser.CHROMEHEADLESSSHELL,'.metadata'),'{')
+  const r = correr(dir,['--import',pathToFileURL(preload).href,'instalar.mjs','--chrome-local'],envConBin(bin))
+  assert.equal(r.status,1,r.stderr)
+  // Llega a intentar la descarga (aquí no hay red) en vez de atascarse en la caché.
   assert.match(r.stderr,/descargar Chrome/i)
 })
 
