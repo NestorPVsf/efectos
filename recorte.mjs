@@ -1,5 +1,58 @@
 import * as ort from 'onnxruntime-node'
 import path from 'node:path'
+import fs from 'node:fs'
+import {createHash} from 'node:crypto'
+import {deflateSync,inflateSync} from 'node:zlib'
+import {setTimeout as esperar} from 'node:timers/promises'
+
+// Solo alfa, nunca RGB. Cada índice corresponde al vídeo normalizado por el motor.
+export async function conCache(clip,modo='auto') {
+  const hash=createHash('sha256').update('rvm-1:'+modo)
+  for await(const parte of fs.createReadStream(clip)) hash.update(parte)
+  const dir=path.join(import.meta.dirname,'.local','mascaras',hash.digest('hex'))
+  fs.mkdirSync(dir,{recursive:true})
+  const ruta=i=>path.join(dir,String(i))
+  let red,ultimo=-2,turno=false
+  const soltar=()=>{ if(turno) fs.rmSync(ruta('ocupado'),{force:true}); turno=false }
+  const leer=i=>{
+    if(fs.existsSync(ruta(i))) return inflateSync(fs.readFileSync(ruta(i))).toString('base64')
+  }
+  return {
+    leer,
+    async mascara(src,i){
+      // Si dos efectos arrancan juntos, solo el primero abre la red.
+      while(!turno){
+        try {
+          fs.writeFileSync(ruta('ocupado'),String(process.pid),{flag:'wx'})
+          turno=true
+          process.once('exit',soltar)
+        } catch(e) {
+          if(e.code!=='EEXIST') throw e
+          await esperar(100)
+          try {
+            const pid=Number(fs.readFileSync(ruta('ocupado'),'utf8'))
+            if(pid) process.kill(pid,0)
+          } catch(e) { if(e.code==='ESRCH') fs.rmSync(ruta('ocupado'),{force:true}) }
+        }
+        const lista=leer(i)
+        if(lista) return lista
+      }
+      red??=await recortador(modo)
+      if(i!==ultimo+1) red.reinicia()
+      const alfa=await red.mascara(src)
+      ultimo=i
+      const tmp=ruta(i+'.tmp')
+      fs.writeFileSync(tmp,deflateSync(Buffer.from(alfa,'base64'),{level:1}))
+      fs.renameSync(tmp,ruta(i))
+      return alfa
+    },
+    async cerrar(){
+      process.off('exit',soltar)
+      soltar()
+      await red?.cerrar()
+    }
+  }
+}
 
 // RVM conserva cuatro tensores recurrentes entre fotogramas de la misma toma.
 export async function recortador(modo='auto') {
