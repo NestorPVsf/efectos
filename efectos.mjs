@@ -70,9 +70,9 @@ export async function preparar(browser,dir,p,W,H,total,clip,letra) {
   const rotas=await page.evaluate(async(fotos,letra)=>{
     const rotas=[]
     // La letra de la marca toma el nombre de las de serie: se dibuja y se mide con ella, y los signos
-    // que le falten salen de la de serie.
+    // que le falten salen de la de serie. «lnum»: cifras de la altura de las mayúsculas, no las antiguas.
     if(letra) try {
-      const caras=[['Any','100 900'],['Inter','700']].map(([familia,weight])=>new FontFace(familia,Uint8Array.fromBase64(letra),{weight}))
+      const caras=[['Any','100 900'],['Inter','700']].map(([familia,weight])=>new FontFace(familia,Uint8Array.fromBase64(letra),{weight,featureSettings:'"lnum"'}))
       await Promise.all(caras.map(cara=>cara.load()))
       for(const cara of caras) document.fonts.add(cara)
     } catch { M.letra=false; rotas.push('la letra') }

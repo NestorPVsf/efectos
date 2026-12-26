@@ -237,6 +237,16 @@ try {
     assert.deepEqual(sinSignos,serie,'Un signo que falta no sale de la letra de serie')
   }
 
+  // Raleway trae cifras antiguas, que bajan de la línea y pisarían el rótulo de debajo: se piden las normales.
+  {
+    bien(pedir({letra:'Raleway'}))
+    const {page}=await abrir('cifras',guardada(),360,640)
+    const bajan=await page.evaluate(()=>[...'0123456789'].filter(n=>(c.textBaseline='alphabetic',c.font=fuente(200),c.measureText(n).actualBoundingBoxDescent>10)))
+    await page.close()
+    assert.deepEqual(bajan,[],'Cifras que bajan de la línea: '+bajan)
+    bien(pedir({letra:'Bricolage Grotesque'}))
+  }
+
   // Un logotipo alargado y sin transparencia se ve entero en la esquina de grafico: rojo y azul son sus extremos.
   {
     ff('-f','lavfi','-i','color=0x00FF00:size=600x100','-vf','drawbox=0:0:30:100:0xFF0000:fill,drawbox=570:0:30:100:0x0000FF:fill','-frames:v','1',en('extremos.png'))
