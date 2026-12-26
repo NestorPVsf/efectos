@@ -3,7 +3,6 @@
 <style>
 @font-face{font-family:Any;src:url(data:font/woff2;base64,@ANY@);font-weight:100 900}
 @font-face{font-family:Inter;src:url(data:font/woff2;base64,@INTER@);font-weight:700}
-@LETRA@
 body{margin:0}
 </style>
 <body><div data-composition-id="main" data-width="@W@" data-height="@H@" data-duration="@D@" data-start="0">
@@ -24,7 +23,8 @@ function lienzo(w,h){
 }
 const mix=lienzo(W,H), escala=Math.min(1,640/Math.max(W,H))
 const w=Math.round(W*escala),h=Math.round(H*escala),mask=lienzo(w,h)
-const source=new Image(),photos=[],logo=M.logo&&new Image()
+const source=new Image(),photos=[]
+let logo=M.logo&&new Image()
 function box(x,y,w,h,r,col,stroke){
  c.beginPath();c.roundRect(x,y,w,h,r);c.fillStyle=col;c.fill()
  if(stroke){c.lineWidth=3;c.strokeStyle=stroke;c.stroke()}

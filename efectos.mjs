@@ -5,6 +5,7 @@ import {createHash} from 'node:crypto'
 import {fileURLToPath} from 'node:url'
 import {abrirChrome,Aviso,codificar,explicar,fotograma,fotogramas,leer,raiz,sondear} from './motor.mjs'
 import {colocar,hoja,medida,mirarTandas} from './mirar.mjs'
+import {bajarWeb} from './descargas.mjs'
 import {describir,leerMarca,ordenar,vestir} from './marca.mjs'
 
 export const alias={
@@ -49,13 +50,9 @@ function barrer(carpeta) {
 export async function preparar(browser,dir,p,W,H,total,clip,letra) {
   const page=await browser.newPage()
   const fuente=archivo=>fs.readFileSync(path.join(raiz,'node_modules',archivo)).toString('base64')
-  // La letra de la marca toma el nombre de las de serie: se dibuja y se mide con ella, y los signos
-  // que le falten salen de la de serie.
-  const cara=(familia,peso)=>'@font-face{font-family:'+familia+';src:url(data:font/woff2;base64,'+letra+');font-weight:'+peso+'}'
   const html=leer('base.html').replaceAll('@W@',W).replaceAll('@H@',H).replaceAll('@D@',total)
     .replace('@ANY@',fuente('@fontsource-variable/anybody/files/anybody-latin-wght-normal.woff2'))
     .replace('@INTER@',fuente('@fontsource/inter/files/inter-latin-700-normal.woff2'))
-    .replace('@LETRA@',letra?cara('Any','100 900')+cara('Inter',700):'')
     .replace('@FX@',()=>leer(dir+'/composicion.js'))
     .replace('@PARAMS@',()=>JSON.stringify(p).replaceAll('<','\\u003c'))
   await page.setContent(html)
@@ -70,7 +67,15 @@ export async function preparar(browser,dir,p,W,H,total,clip,letra) {
     const t=Math.min(total-1/p.fps,p.entrada+j*p.duracion/6)
     fotos.push(fotograma(clip,t,320).toString('base64'))
   }
-  await page.evaluate(async fotos=>{
+  const rotas=await page.evaluate(async(fotos,letra)=>{
+    const rotas=[]
+    // La letra de la marca toma el nombre de las de serie: se dibuja y se mide con ella, y los signos
+    // que le falten salen de la de serie.
+    if(letra) try {
+      const caras=[['Any','100 900'],['Inter','700']].map(([familia,weight])=>new FontFace(familia,Uint8Array.fromBase64(letra),{weight}))
+      await Promise.all(caras.map(cara=>cara.load()))
+      for(const cara of caras) document.fonts.add(cara)
+    } catch { M.letra=false; rotas.push('la letra') }
     await Promise.all([document.fonts.load('900 80px Any'),document.fonts.load('700 50px Inter')])
     for(const jpg of fotos){
       const im=new Image()
@@ -78,8 +83,11 @@ export async function preparar(browser,dir,p,W,H,total,clip,letra) {
       await im.decode()
       photos.push(im)
     }
-    if(logo) { logo.src='data:image/png;base64,'+M.logo.png; await logo.decode() }
-  },fotos)
+    if(logo) try { logo.src='data:image/png;base64,'+M.logo.png; await logo.decode() }
+    catch { logo=null; rotas.push('el logotipo') }
+    return rotas
+  },fotos,letra)
+  if(rotas.length) console.log('AVISO: no se puede abrir '+rotas.join(' ni ')+' de tu marca. El vídeo sale sin eso; vuelve a guardarlo.')
   return page
 }
 
@@ -198,6 +206,7 @@ if(process.argv[1]&&real(process.argv[1])===real(fileURLToPath(import.meta.url))
   const [nombre,clip,json]=process.argv.slice(2)
   try {
     if(nombre==='revisar') revisar(clip)
+    else if(nombre==='web') await bajarWeb(ajustes(clip??''))
     else if(nombre==='marca') await ordenar(clip,ajustes)
     else await render(nombre,clip,json?ajustes(json):{})
   }

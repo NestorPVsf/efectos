@@ -1,6 +1,8 @@
+import {randomBytes} from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import {leerArchivo,medirImagen,TOPE,traer} from './descargas.mjs'
 import {abrirChrome,Aviso} from './motor.mjs'
 
 // La marca vive en la carpeta del usuario, fuera de la skill: actualizarla o reinstalarla no la toca.
@@ -58,55 +60,70 @@ function avisos(colores) {
 
 const esColor=c=>typeof c==='string'&&/^#[\da-f]{6}$/i.test(c)
 const esTexto=t=>typeof t==='string'&&t
-const vale=m=>m&&typeof m==='object'
-  &&(!m.colores||Array.isArray(m.colores)&&m.colores.length>0&&m.colores.length<4&&m.colores.every(esColor))
-  &&(!m.letra||esTexto(m.letra.nombre)&&esTexto(m.letra.datos))&&(!m.logo||esTexto(m.logo.png))
+const esNombre=t=>typeof t==='string'&&/^[^\p{C}]{1,80}$/u.test(t)
+// Base64 estricto: lo guardado puede venir de un archivo tocado a mano y acaba dentro de una página.
+const deBase64=t=>typeof t==='string'&&t.length<=TOPE*1.4&&t.length%4===0&&/^[A-Za-z\d+/]+={0,2}$/.test(t)?Buffer.from(t,'base64'):Buffer.alloc(0)
+const VALE={
+  colores:c=>Array.isArray(c)&&c.length>0&&c.length<4&&c.every(esColor),
+  letra:l=>esNombre(l.nombre)&&/^(774f4632|774f4646|4f54544f|00010000|74727565)/.test(deBase64(l.datos).toString('hex',0,4)),
+  logo:l=>{ const i=medirImagen(deBase64(l.png)); return i?.tipo==='png'&&i.ancho>0&&i.alto>0&&i.ancho<=512&&i.alto<=512 }
+}
 
-/** La marca guardada, o null. Una marca estropeada no impide hacer el vídeo. */
+/** La marca guardada, o null. Lo que esté estropeado se deja fuera con un aviso: nunca impide hacer el vídeo. */
 export function leerMarca() {
+  let m
   try {
-    const m=JSON.parse(fs.readFileSync(archivo(),'utf8'))
-    if(vale(m)) return m
-  } catch(e) { if(e.code==='ENOENT') return null }
-  console.log('AVISO: no puedo leer tu marca guardada. El vídeo sale con los colores y la letra de serie; vuelve a guardarla.')
-  return null
+    const datos=leerArchivo(archivo(),3*TOPE)
+    if(!datos) return null
+    m=JSON.parse(datos)
+  } catch {}
+  const sana={}, rotas=[]
+  if(m&&typeof m==='object'&&!Array.isArray(m)) {
+    for(const [k,vale] of Object.entries(VALE)) if(m[k]!=null) { if(vale(m[k])) sana[k]=m[k]; else rotas.push(k) }
+  } else rotas.push('nada')
+  if(rotas.length) console.log('AVISO: '+(m?'en tu marca guardada está estropeado: '+rotas.join(', ')+'. Eso':'no puedo leer tu marca guardada. El vídeo')
+    +' sale de serie; vuelve a guardarla.')
+  return Object.keys(sana).length?sana:null
 }
 export const describir=m=>[m.colores&&'colores '+m.colores.join(', '),m.letra&&'letra '+m.letra.nombre,m.logo&&'logotipo'].filter(Boolean).join(' · ')
 
 /** Lo que necesita la página para dibujar con la marca. color: el pedido solo para este vídeo. */
 export function vestir(marca,color) {
   const colores=marca.colores&&[...new Set([color,...marca.colores].filter(Boolean).map(c=>c.toUpperCase()))].slice(0,3)
-  return {...colores&&paleta(colores),logo:marca.logo}
+  return {...colores&&paleta(colores),logo:marca.logo,letra:!!marca.letra}
 }
 
-const TOPE=10*1024*1024
-async function traer(url) {
-  let r
-  try {
-    r=await fetch(url,{signal:AbortSignal.timeout(30000)})
-    if(r.ok) return Buffer.from(await r.arrayBuffer())
-  } catch(e) { throw new Aviso('No he podido descargarlo: comprueba tu conexión a internet y repite.',e.stack) }
-  if(r.status===404) return null
-  throw new Aviso('No he podido descargarlo: espera un minuto y repite.','HTTP '+r.status+' '+url)
-}
 async function bytes(origen,que) {
-  let datos
-  if(/^https?:\/\//i.test(origen)) datos=await traer(origen)
-  else try { datos=fs.readFileSync(path.resolve(origen)) } catch {}
+  const datos=/^[a-z][a-z\d+.-]+:\/\//i.test(origen)?(await traer(origen))?.datos:leerArchivo(path.resolve(origen),TOPE,('El archivo de '+que).replace('de el ','del '))
   if(!datos?.length) throw new Aviso('No encuentro '+que+' en «'+origen+'»: comprueba la ruta.')
-  if(datos.length>TOPE) throw new Aviso('El archivo de '+que+' pesa demasiado: usa uno de menos de 10 MB.')
   return datos
+}
+
+// Se miden antes de abrirse: un archivo de pocos KB puede ocupar gigas al descomprimirse.
+const PIXELES=40e6
+function revisarLogo(datos) {
+  if(/<svg[\s>]/i.test(datos.toString('utf8',0,4096))) {
+    if(datos.length>1024*1024||/<!ENTITY|\bdata:|<([\w.-]+:)?(feImage|foreignObject)\b/i.test(datos.toString('utf8')))
+      throw new Aviso('Ese SVG es muy grande o lleva imágenes dentro: guarda el logotipo como PNG y repite.')
+    return true
+  }
+  const i=medirImagen(datos)
+  if(!i) throw new Aviso('No puedo abrir el logotipo: guárdalo como PNG, JPG, WebP o SVG y repite.')
+  if(i.ancho*i.alto>PIXELES) throw new Aviso('El logotipo tiene demasiados píxeles ('+i.ancho+' × '+i.alto+'): usa uno más pequeño.')
+  return false
 }
 
 // Un archivo de la persona o el nombre de una letra libre (Google Fonts), que se descarga una vez.
 async function buscarLetra(valor) {
   valor=valor.trim()
-  if(/\.(ttf|otf|woff2?)$/i.test(valor)) return {nombre:path.parse(valor).name,datos:await bytes(valor,'la letra')}
+  if(/\.(ttf|otf|woff2?)$/i.test(valor)) return {nombre:path.parse(valor).name.replace(/\p{C}/gu,'').slice(0,80)||'propia',datos:await bytes(valor,'la letra')}
   if(/[\\/]|\.\w+$/.test(valor)) throw new Aviso('La letra tiene que ser un archivo TTF, OTF o WOFF, o el nombre de una letra de Google Fonts.')
   const id=valor.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/[^a-z\d]+/g,'-').replace(/^-|-$/g,'')
   const sitio='https://cdn.jsdelivr.net/npm/@fontsource/'+id
-  const ficha=id&&await traer(sitio+'/metadata.json'), {weights,subsets,family}=ficha?JSON.parse(ficha):{}
-  if(!subsets?.includes('latin'))
+  const ficha=id&&await traer(sitio+'/metadata.json',1024*1024)
+  let weights, subsets, family
+  try { ({weights,subsets,family}=JSON.parse(ficha.datos)) } catch {}
+  if(!subsets?.includes?.('latin')||!weights?.every?.(Number.isInteger)||!esNombre(family))
     throw new Aviso('No encuentro «'+valor+'» entre las letras libres: usa el archivo de la letra o el nombre de una parecida de Google Fonts.')
   const peso=weights.find(p=>p>=700)??weights.at(-1)
   return {nombre:family,datos:await bytes(sitio+'/files/'+id+'-latin-'+peso+'-normal.woff2','la letra')}
@@ -156,16 +173,27 @@ async function abrirLogo(datos,svg) {
     colores:(elegidos.length?elegidos:[{v:[255,255,255]}]).map(e=>'#'+e.v.map(x=>Math.round(x).toString(16).padStart(2,'0')).join('').toUpperCase())}
 }
 
+// Si la carpeta o el archivo son un enlace, se escribiría o borraría en otro sitio.
+function sinEnlaces() {
+  for(const ruta of [path.dirname(archivo()),archivo()])
+    if(fs.lstatSync(ruta,{throwIfNoEntry:false})?.isSymbolicLink())
+      throw new Aviso('«'+ruta+'» es un enlace a otro sitio y ahí no toco nada: quita el enlace y repite.')
+}
 function escribir(marca) {
-  const destino=archivo(), parcial=destino+'.'+process.pid
+  const destino=archivo(), parcial=destino+'.'+randomBytes(8).toString('hex')
+  sinEnlaces()
   try {
     fs.mkdirSync(path.dirname(destino),{recursive:true})
-    fs.writeFileSync(parcial,JSON.stringify(marca))
+    fs.writeFileSync(parcial,JSON.stringify(marca),{flag:'wx'})
     fs.renameSync(parcial,destino)
-  } catch(e) { throw new Aviso('No puedo guardar tu marca en «'+path.dirname(destino)+'»: comprueba que puedes escribir en esa carpeta.',e.stack) }
+  } catch(e) {
+    try { fs.unlinkSync(parcial) } catch {}
+    throw new Aviso('No puedo guardar tu marca en «'+path.dirname(destino)+'»: comprueba que puedes escribir en esa carpeta.',e.stack)
+  }
 }
 // unlink y no rm: en Windows, con tildes en la ruta, el rmSync de algunas versiones de Node no borra ni avisa.
 const quitar=()=>{
+  sinEnlaces()
   try { fs.unlinkSync(archivo()) }
   catch(e) { if(e.code!=='ENOENT') throw new Aviso('No puedo borrar tu marca en «'+archivo()+'»: comprueba que nada la tiene abierta y repite.',e.stack) }
   console.log('Marca quitada: los efectos vuelven a sus colores y letra de serie.')
@@ -185,7 +213,7 @@ async function guardar(cambios) {
   for(const [k,v] of Object.entries({letra,logo})) if(v!=null&&!esTexto(v)) throw new Aviso('En «'+k+'» escribe una ruta o un nombre entre comillas.')
   for(const k of Object.keys(cambios)) if(cambios[k]===null) delete marca[k]
   if(colores) marca.colores=[...new Set(colores.map(c=>c.toUpperCase()))]
-  const nueva=letra&&await buscarLetra(letra), dibujo=logo&&await bytes(logo,'el logotipo')
+  const nueva=letra&&await buscarLetra(letra), dibujo=logo&&await bytes(logo,'el logotipo'), svg=dibujo&&revisarLogo(dibujo)
   if(nueva||dibujo) {
     const browser=await abrirChrome()
     try {
@@ -197,8 +225,7 @@ async function guardar(cambios) {
         marca.letra={nombre:nueva.nombre,datos}
       }
       if(dibujo) {
-        const svg=/<svg[\s>]/i.test(dibujo.subarray(0,4096).toString('utf8'))
-        const r=await page.evaluate(abrirLogo,dibujo.toString('base64'),svg)
+        const r=await page.evaluate(abrirLogo,dibujo.toString('base64'),svg).catch(()=>null)
         if(!r) throw new Aviso('No puedo abrir el logotipo: guárdalo como PNG, JPG, WebP o SVG y repite.')
         const {colores:suyos,...imagen}=r
         marca.logo=imagen

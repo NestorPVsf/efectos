@@ -98,6 +98,13 @@ La marca se guarda en `.efectos/marca.json`, en la carpeta del usuario. Lleva de
 
 Una letra se busca en [Fontsource](https://fontsource.org), que reparte letras libres, y se guarda un solo grosor: el 700 o el más parecido. No se admiten colecciones TTC. El fondo de detras se mira en los instantes que sirven para colocar el texto, entre 4 y 16; si cambia de golpe entre dos de ellos, no se nota.
 
+Lo que llega de fuera tiene límites, y cada uno tiene su prueba en `pruebas/marca.mjs`:
+
+- Solo se descarga por https y de direcciones públicas. Se mira la dirección real a la que se conecta, también en cada redirección. La página de la persona se baja con `efectos.mjs web`, que lee las direcciones de un JSON, así que nada escrito en una web pasa por la terminal.
+- La descarga se corta en cuanto pasa de 10 MB (5 MB por archivo en `efectos.mjs web`). Un logotipo de más de 40 millones de píxeles se rechaza antes de abrirlo. No se admiten SVG con imágenes dentro.
+- Si `.efectos` o `marca.json` son enlaces a otro sitio, no se escribe ni se borra nada.
+- Si la letra, el logotipo o los colores guardados están estropeados, esa parte sale de serie y el script lo avisa.
+
 ## Inventario de la entrega
 
 Las dependencias descargadas y los vídeos de prueba quedan fuera de la entrega.
@@ -107,6 +114,7 @@ Las dependencias descargadas y los vídeos de prueba quedan fuera de la entrega.
 | `README.md`, `SKILL.md`, `LICENSE`, `INFORME.md` | Uso y licencias de terceros, instrucciones para Claude Code, licencia MIT y resultados. |
 | `instalar.mjs`, `package.json`, `package-lock.json`, `.gitignore` | Instalación repetible, versiones y exclusión de archivos locales. |
 | `marca.mjs` | Guarda la marca de la persona y reparte sus colores. |
+| `descargas.mjs` | Descargas y archivos de la persona, con sus límites. |
 | `efectos.mjs`, `motor.mjs`, `base.html`, `recorte.mjs` | Selección y tiempos, codificación y audio, composición y recorte local. |
 | `pruebas/clip.mjs`, `pruebas/probar.mjs` | Generación del dibujo y verificación automática. |
 | `pruebas/entradas.mjs` | Vídeos de móvil generados y mensajes de error. |
