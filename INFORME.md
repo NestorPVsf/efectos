@@ -137,7 +137,7 @@ Se corrigieron tres fallos:
 - Con el disco lleno, el instalador culpaba a la conexión.
 - Con `--chrome-local`, repetir la instalación podía borrar un Chrome ya descargado.
 
-Al cancelar con Ctrl+C no queda nada. Si se mata el proceso a la fuerza, queda la carpeta provisional, sin ningún MP4 publicado, y la siguiente orden la borra.
+Al cancelar con Ctrl+C no queda nada junto al vídeo. Si se mata el proceso a la fuerza, queda la carpeta provisional, sin ningún MP4 publicado, y la siguiente orden la borra.
 
 Límites que siguen:
 
