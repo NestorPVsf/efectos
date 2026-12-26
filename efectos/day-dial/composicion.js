@@ -21,7 +21,7 @@ for(let i=0;i<60;i++){
  c.restore()
  if(mayor){
    c.shadowColor=ink;c.shadowBlur=9*zoom
-   label(i/5||12,394*Math.sin(ang),-394*Math.cos(ang),59,cream)
+   txt(i/5||12,394*Math.sin(ang),-394*Math.cos(ang),59,cream,800,'center','Inter',10)
    c.shadowColor='transparent'
  }
 }

@@ -20,7 +20,7 @@ for(const frente of [false,true]){
    c.shadowColor=ink;c.shadowBlur=12*zoom;c.shadowOffsetY=5*zoom
    const letra=letras[i%n]
    if(letra===undefined)box(-size*.13,-size*.13,size*.26,size*.26,size*.13,claro)
-   else txt(letra,0,size*.05,size,Math.floor(i/n)===0?claro:cream,size*.96)
+   else txt(letra,0,size*.05,size,Math.floor(i/n)===0?claro:cream,size*.96,'center','Any',size*.18)
    c.restore()
  }
  if(!frente)cut()
