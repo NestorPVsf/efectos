@@ -500,6 +500,20 @@ casos['la documentación dice lo mismo que el programa']=async()=>{
   assert(leer('SKILL.md').includes('De los efectos nuevos, solo los de `cursor` a `contador`'))
 }
 
+// Un proceso que muere al coger turno deja el archivo vacío: el siguiente no puede esperar para siempre.
+casos['turno abandonado sin dueño']=async()=>{
+  const {conCache}=await import('../recorte.mjs')
+  const v=crear('turno.mp4',...imagen(64,64,10,.2),...h264)
+  const hash=createHash('sha256').update('rvm-1:cpu').update(fs.readFileSync(v)).digest('hex')
+  const dir=path.join(raiz,'.local','mascaras',hash),f=path.join(dir,'ocupado')
+  fs.mkdirSync(dir,{recursive:true}); fs.writeFileSync(f,''); const viejo=Date.now()/1000-60; fs.utimesSync(f,viejo,viejo)
+  const cache=await conCache(v,'cpu'),fin=cache.mascara('no es una imagen',0).catch(()=>{})
+  let dueño=''
+  for(let i=0;i<30&&dueño!==String(process.pid);i++){ await new Promise(r=>setTimeout(r,100)); try{ dueño=fs.readFileSync(f,'utf8') }catch{} }
+  assert.equal(dueño,String(process.pid),'El turno abandonado sigue bloqueando')
+  await fin; await cache.cerrar(); fs.rmSync(dir,{recursive:true,force:true})
+}
+
 let errores=0
 const elegidos=Object.entries(casos).filter(([n])=>!process.argv[2]||n.includes(process.argv[2]))
 assert(elegidos.length,'Ningún caso coincide')

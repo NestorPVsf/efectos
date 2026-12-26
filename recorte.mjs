@@ -23,8 +23,9 @@ export async function conCache(clip,modo='auto') {
       // Si dos efectos arrancan juntos, solo el primero abre la red.
       while(!turno){
         try {
-          fs.writeFileSync(ruta('ocupado'),String(process.pid),{flag:'wx'})
+          const mio=fs.openSync(ruta('ocupado'),'wx')
           turno=true
+          try { fs.writeSync(mio,String(process.pid)) } catch(e) { soltar(); throw e } finally { fs.closeSync(mio) }
           process.once('exit',soltar)
         } catch(e) {
           if(e.code!=='EEXIST') throw e
@@ -32,6 +33,8 @@ export async function conCache(clip,modo='auto') {
           try {
             const pid=Number(fs.readFileSync(ruta('ocupado'),'utf8'))
             if(pid) process.kill(pid,0)
+            // Un turno sin dueño tras diez segundos es de un proceso que murió al crearlo.
+            else if(Date.now()-fs.statSync(ruta('ocupado')).mtimeMs>10000) fs.rmSync(ruta('ocupado'),{force:true})
           } catch(e) { if(e.code==='ESRCH') fs.rmSync(ruta('ocupado'),{force:true}) }
         }
         const lista=leer(i)

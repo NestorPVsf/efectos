@@ -11,7 +11,7 @@ c.shadowColor='transparent'
 const progreso=cl((u-.08)/.65),llenos=36*(1-(1-progreso)**1.5)
 const golpe=Math.sin(Math.PI*cl((u-.73)*8))
 label(p.titulo,-265,-84,52,cream,328)
-txt(Math.round(p.meta*llenos/36),-265,47,158+19*golpe,claro,344)
+txt(Math.round(p.meta*(llenos/36)),-265,47,158+19*golpe,claro,344)
 for(let i=0;i<36;i++){
  const x=-54+i%9*55,y=-91+Math.floor(i/9)*61
  const paso=cl(llenos-i),r=22+4*Math.sin(paso*Math.PI)
