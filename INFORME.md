@@ -1,5 +1,7 @@
 # Prueba en limpio · 25 de diciembre de 2026
 
+Lo primero que sigue es la prueba de los 14 efectos iniciales. Los 21 que se añadieron después están al final, en «Los 21 efectos nuevos».
+
 **84 de 84 exportaciones correctas** en Windows x64. Los 14 efectos pasaron en vertical y horizontal con sonido, tanto en modo CPU como en modo DirectML. También pasaron los 14 en ambos formatos sin sonido, en CPU. Las imágenes del [README](README.md) son fotogramas de las salidas verticales en CPU. El personaje y el paisaje se dibujan por código.
 
 ## Instalación y alcance

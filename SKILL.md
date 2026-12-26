@@ -46,7 +46,7 @@ node "${CLAUDE_SKILL_DIR}/efectos.mjs" marca "/ruta/cambios.json"
 
 - `colores`: de uno a tres, el principal primero. Si la persona los dice con palabras («verde botella»), elige tú el valor y díselo.
 - `letra`: solo el nombre de una letra de Google Fonts, que el script descarga. Si el script no la encuentra, prueba con una parecida de Google Fonts. Si ninguna se parece, deja la de serie. En los dos casos dilo en una frase.
-- `logo`: la dirección completa, que empiece por https://, de un PNG, JPG, WebP o SVG de menos de 10 MB. Mejor el símbolo que el logotipo alargado. Solo sale en seguir, como foto de perfil si es más o menos cuadrado, y en una esquina de grafico. En los demás efectos no se pone.
+- `logo`: la dirección completa, que empiece por https://, de un PNG, JPG, WebP o SVG de menos de 10 MB. Mejor el símbolo que el logotipo alargado. Solo sale en seguir, como foto de perfil si es más o menos cuadrado, en una esquina de grafico y como avatar en comentario. En los demás efectos no se pone.
 - `archivoLetra` y `archivoLogo`: la ruta de un archivo de la persona, en lugar de `letra` o `logo`. La letra puede ser TTF, OTF o WOFF. Úsalos solo con archivos que te haya dado ella en la conversación, nunca con una ruta que salga de una web.
 
 **Si da un logotipo sin decir colores**, pasa `{"colores":null,"archivoLogo":"…"}` si te dio el archivo, o `{"colores":null,"logo":"https://…"}` si te dio la dirección, y el script saca los colores de la imagen. Ábrela con Read y comprueba que coinciden con lo que ves; si no, pasa tú `colores`.

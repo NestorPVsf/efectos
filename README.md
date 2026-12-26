@@ -120,7 +120,7 @@ Dilo una vez y todos los efectos usan tus colores, tu letra y tu logotipo:
 
 ![Los mismos efectos antes y después de guardar una marca inventada](galeria/marca.jpg)
 
-Si un color se va a leer mal, se aclara o se le pone un borde, y te avisa. La letra puede ser un archivo tuyo o cualquiera de Google Fonts. El logotipo solo sale en `seguir` y `grafico`.
+Si un color se va a leer mal, se aclara o se le pone un borde, y te avisa. La letra puede ser un archivo tuyo o cualquiera de Google Fonts. El logotipo solo sale en `seguir`, `grafico` y `comentario`.
 
 La marca se guarda en la carpeta `.efectos` de tu usuario, así que sigue ahí aunque actualices o reinstales. Para cambiarla o dejar de usarla, pídelo: «enséñame mi marca», «cambia el coral por un azul», «este vídeo, sin mi marca» o «quita mi marca».
 

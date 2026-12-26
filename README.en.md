@@ -128,7 +128,7 @@ In order: use these colours and the Poppins font; take colours and font from my 
 
 ![The same effects before and after saving a made-up brand](galeria/marca.jpg)
 
-If a colour would be hard to read, it gets lightened or outlined, and you're told. The font can be your own file or any Google Font. The logo only shows up in `seguir` and `grafico`.
+If a colour would be hard to read, it gets lightened or outlined, and you're told. The font can be your own file or any Google Font. The logo only shows up in `seguir`, `grafico` and `comentario`.
 
 The brand is stored in the `.efectos` folder in your user directory, so it survives updates and reinstalls. To change it or stop using it, just ask: «enséñame mi marca» (show my brand), «cambia el coral por un azul» (swap the coral for blue), «este vídeo, sin mi marca» (this video without my brand) or «quita mi marca» (remove my brand).
 
