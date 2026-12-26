@@ -36,6 +36,8 @@ Si algo falla, verás una frase que dice qué hacer.
 
 Foco, detrás, cifras y órbita separan a la persona del fondo. Funcionan sin tarjeta gráfica y avisan de cuánto queda. Elige un plano con buena luz y una silueta clara.
 
+Claude mira varios fotogramas del resultado antes de dártelo y repite si un rótulo tapa la cara o algo no se lee. En detrás, el texto sale grande, centrado en ti y con tu cabeza tapando un poco las letras por abajo. Queda mejor con una palabra corta y con algo de aire por encima de la cabeza.
+
 ### Instalación para Claude Code
 
 Guarda el repositorio completo en `~/.claude/skills/efectos/`, con `SKILL.md` en la raíz. En Windows, `~` es la carpeta del usuario. Respeta las copias existentes. Comprueba Node.js ≥ 22.19 y npm. Si faltan, instala Node LTS con el gestor del equipo o indica en una frase qué falta. Ejecuta `node instalar.mjs` en esa carpeta. Necesita internet la primera vez. Si el comando no aparece, abre otra sesión de Claude Code.

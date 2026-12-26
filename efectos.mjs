@@ -4,6 +4,7 @@ import path from 'node:path'
 import {createHash} from 'node:crypto'
 import {fileURLToPath} from 'node:url'
 import {abrirChrome,Aviso,codificar,explicar,fotograma,fotogramas,leer,raiz,sondear} from './motor.mjs'
+import {colocar,hoja,medida,mirarTandas} from './mirar.mjs'
 
 export const alias={
   cristal:'glass-widgets',lista:'todo','linea-tiempo':'timeline',titulares:'match-cut',
@@ -44,7 +45,7 @@ function barrer(carpeta) {
   }
 }
 
-async function preparar(browser,dir,p,W,H,total,clip) {
+export async function preparar(browser,dir,p,W,H,total,clip) {
   const page=await browser.newPage()
   const fuente=archivo=>fs.readFileSync(path.join(raiz,'node_modules',archivo)).toString('base64')
   const html=leer('base.html').replaceAll('@W@',W).replaceAll('@H@',H).replaceAll('@D@',total)
@@ -76,6 +77,14 @@ async function preparar(browser,dir,p,W,H,total,clip) {
   return page
 }
 
+// La hoja va al temporal del sistema: junto al vídeo solo queda el MP4.
+function revisar(video,desde,hasta,elegidos) {
+  if(!video) throw new Aviso('Falta el vídeo: escribe node efectos.mjs revisar "ruta del vídeo".')
+  const imagen=path.join(os.tmpdir(),'efectos-revision-'+process.pid+'-'+Date.now()+'.jpg')
+  const tiempos=hoja(path.resolve(video),imagen,desde,hasta,elegidos)
+  console.log('Revisión (segundos '+tiempos.join(', ')+'): '+imagen)
+}
+
 export async function render(nombre,entrada,params={}) {
   const key=Object.keys(alias).find(k=>nombre===k || alias[k]===nombre)
   if(!key) throw new Aviso('Elige uno de estos efectos: '+Object.keys(alias).join(', ')+'.')
@@ -104,6 +113,8 @@ export async function render(nombre,entrada,params={}) {
     const rango=RANGOS[k]
     if(rango&&!(p[k]>=rango[0]&&p[k]<=rango[1])) throw new Aviso('En «'+k+'» usa un número entre '+rango[0]+' y '+rango[1]+'.')
   }
+  if(key==='detras'&&!String(p.palabra).trim()) throw new Aviso('Escribe la palabra que va detrás.')
+  if(key==='detras'&&params.desplazamiento!==undefined) console.log('AVISO: en detras el texto se coloca solo; «desplazamiento» no se aplica.')
   // Se escribe en una carpeta provisional y solo se publica al acabar: nunca queda un MP4 a medias.
   const base=path.join(carpeta,name+'-'+key)
   let temporal
@@ -116,14 +127,16 @@ export async function render(nombre,entrada,params={}) {
   process.once('exit',borrar)
   if(recorta && params.duracion===undefined && quedan>TOPE)
     console.log('El vídeo es largo: aplico el efecto '+TOPE+' s desde el segundo '+(+p.entrada.toFixed(2))+' y el resto queda igual. Para otro tramo, indica inicio y duración.')
-  const activosTotales=Math.ceil(fps*p.duracion)
   const inicio=Date.now()
-  if(recorta) console.log('Voy a separar la silueta en '+activosTotales+' fotogramas. Estimaré el tiempo al empezar.')
-  let browser,red,destino
+  let browser,red,destino,tandas
   try {
     browser=await abrirChrome()
     const page=await preparar(browser,dir,p,W,H,total,clip)
     if(recorta) red=await (await import('./recorte.mjs')).recortador(p.motor)
+    if(key==='detras'||key==='cifras') tandas=await colocar(key,page,red,p,clip,info)
+    // Colocar puede alargar el texto, así que se cuenta después.
+    const activosTotales=Math.ceil(fps*p.duracion)
+    if(recorta) console.log('Voy a separar la silueta en '+activosTotales+' fotogramas. Estimaré el tiempo al empezar.')
     async function* imagenes(){
       let i=0, activos=0, desde
       for await(const jpg of fotogramas(clip,info)){
@@ -145,6 +158,8 @@ export async function render(nombre,entrada,params={}) {
         throw new Aviso('El vídeo está incompleto o dañado: vuelve a copiarlo desde el móvil o expórtalo de nuevo.')
     }
     await codificar(parcial,tasa,imagenes(),clip,temporal)
+    if(tandas!==undefined||key==='cifras') await medida(page)
+    for(const aviso of await page.evaluate(()=>[...avisos])) console.log('AVISO: '+aviso)
     destino=publicar(parcial,base)
   } finally {
     process.off('exit',borrar)
@@ -153,6 +168,12 @@ export async function render(nombre,entrada,params={}) {
     await browser?.close()
   }
   console.log(destino+' ('+((Date.now()-inicio)/1000).toFixed(1)+' s)')
+  // El MP4 ya está hecho: si falla la imagen de revisión no se pierde.
+  try {
+    const hasta=p.entrada+p.duracion
+    revisar(destino,p.entrada,hasta,tandas&&mirarTandas(p.entrada,hasta,tandas))
+    console.log('Abre esa imagen y mírala antes de entregar.')
+  } catch(e) { console.log('AVISO: no pude crear la imagen de revisión. Ejecuta node efectos.mjs revisar con el MP4.') }
   return destino
 }
 
@@ -163,6 +184,9 @@ function ajustes(archivo) {
 
 if(process.argv[1]===fileURLToPath(import.meta.url)){
   const [nombre,clip,json]=process.argv.slice(2)
-  try { await render(nombre,clip,json?ajustes(json):{}) }
+  try {
+    if(nombre==='revisar') revisar(clip)
+    else await render(nombre,clip,json?ajustes(json):{})
+  }
   catch(e) { console.error(explicar(e)); process.exitCode=1 }
 }

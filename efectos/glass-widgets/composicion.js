@@ -1,7 +1,9 @@
+// En vertical la cara ocupa el centro: los paneles van en fila, por debajo de ella.
+const sitios=apaisado?[[212-lateral,532],[850+lateral,540],[870+lateral,933]]:[[212,1290],[540,1350],[868,1290]]
 p.items.forEach((s,i)=>{
  const k=ease((u-i*.12)*6)
  c.save();c.globalAlpha*=k
- c.translate([212-lateral,850+lateral,870+lateral][i],[532,540,933][i]+19*Math.sin(u*6+i)+75*(1-k))
+ c.translate(sitios[i][0],sitios[i][1]+19*Math.sin(u*6+i)+75*(1-k))
  c.rotate([-.07,.08,-.035][i]);c.scale(k,k)
  glass(-156,-135,312,270)
  label(s,0,-75,37,cream,260)

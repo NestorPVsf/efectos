@@ -34,8 +34,17 @@ function glass(x,y,w,h){
  c.save();c.shadowColor='#08031966';c.shadowBlur=30*zoom;c.shadowOffsetY=16*zoom
  box(x,y,w,h,38,g,'#fff5e389');c.restore()
 }
+const avisos=new Set()
+// Un texto largo se hace más pequeño, nunca se aplasta.
 function txt(str,x,y,size,color=cream,max=930,align='center',face='Any'){
- c.font=(face==='Any'?900:700)+' '+size+'px '+face;c.textAlign=align;c.textBaseline='middle'
+ const font=n=>(face==='Any'?900:700)+' '+n+'px '+face
+ c.font=font(size)
+ const ancho=c.measureText(str).width
+ if(ancho>max){
+  c.font=font(size*max/ancho)
+  if(ancho>max*1.6) avisos.add('«'+str+'» queda muy pequeño: usa un texto más corto.')
+ }
+ c.textAlign=align;c.textBaseline='middle'
  c.fillStyle=color;c.fillText(str,x,y,max)
 }
 function label(s,x,y,size=35,col=cream,w=800,align='center'){txt(s,x,y,size,col,w,align,'Inter')}
@@ -69,13 +78,16 @@ async function cargar(jpg,recortar){
  }
 }
 function componer(i,alfa){
+ let raw
  if(alfa){
-   const raw=Uint8Array.fromBase64(alfa),image=mask.createImageData(w,h)
+   raw=Uint8Array.fromBase64(alfa)
+   const image=mask.createImageData(w,h)
    for(let j=0;j<w*h;j++)image.data[4*j+3]=raw[j]
    mask.putImageData(image,0,0)
  }
  window.__player.seek(i/p.fps)
  paint(clock.t,i)
+ if(raw && typeof vigilar==='function') vigilar(raw)
  mix.drawImage(source,0,0)
  mix.drawImage(c.canvas,0,0)
  return mix.canvas.toDataURL('image/jpeg',.96).split(',')[1]

@@ -1,5 +1,16 @@
-c.translate(540,apaisado?648:521)
-const tam=(.79+.21*a+u*.035)*(1+lateral/750)
-c.scale(tam,tam)
-txt(p.palabra,0,38,355,amber(-176,310),973)
-cut()
+// El sitio lo decide texto.js mirando la silueta; aquí solo se dibuja.
+const n=plan.length, i=Math.min(n-1,Math.floor(u*n)), g=plan[i]
+// Cada tanda entra en dos décimas, y desde su primer fotograma ya se ve algo.
+const dentro=t-p.entrada-i*p.duracion/n
+const entra=ease((dentro+1/p.fps)/.2), k=.95+.05*entra
+actual=g.delante?null:escalado(g,k)
+c.resetTransform();c.globalAlpha=entra
+c.translate(g.cx,g.cy);c.scale(k,k);c.translate(-g.cx,-g.cy)
+c.font=fuente(g.size);c.textAlign='left';c.textBaseline='alphabetic'
+c.fillStyle=amber(g.y0,g.alto)
+if(g.delante){
+  c.lineJoin='round';c.lineWidth=g.size*.14;c.strokeStyle=ink
+  for(const l of g.lineas)c.strokeText(l.texto,l.x,l.y)
+}
+for(const l of g.lineas)c.fillText(l.texto,l.x,l.y)
+if(!g.delante)cut()

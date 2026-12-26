@@ -74,6 +74,18 @@ node pruebas/probar.mjs cpu mudo25 cristal lista linea-tiempo titulares interrup
 node pruebas/probar.mjs cpu mudo60 cristal lista linea-tiempo titulares interruptores congelar clasificacion grafico barrido seguir foco detras cifras orbita
 ```
 
+## Personas reales, 25 de diciembre de 2026
+
+Las pruebas anteriores usaban un dibujo. Con vídeos de banco de una y dos personas fallaban tres cosas: en detras la cabeza tapaba las letras, en foco quedaban manchas claras y en cristal y cifras los paneles caían sobre la cara o detrás de ella.
+
+- detras mira la silueta en varios instantes del tramo. Pone el texto lo más grande que puede, centrado en la persona, con la cabeza tapando la parte baja de las letras: como mucho un 12 % de una letra al colocarlo. Si así no cabe, lo pone donde se lea, y si tampoco, delante. Avisa cuando va delante y cuando la persona casi no llega a taparlo. El texto no se mueve. Cada fotograma se mide contra su máscara y avisa si una letra queda tapada en más de un 22 %.
+- El recorte usa la proporción de análisis que recomienda RVM y descarta los velos sueltos. Una persona pequeña se conserva si el modelo está seguro de ella. El modelo tarda entre dos y tres veces más por fotograma que antes; el render completo tarda menos que eso de más, porque el resto no cambia.
+- cifras mide cada rótulo y cada número, pone las tarjetas delante y abajo si detrás no se leerían y avisa si la persona se mueve y los tapa. cristal va en fila bajo la cara en vertical.
+- Cada exportación deja en el temporal del sistema una imagen con seis instantes, y la skill obliga a mirarla antes de entregar.
+- `node pruebas/texto.mjs` mide sobre el fotograma final cuánto de cada letra queda tapado, con palabras de 4 a 12 letras y frases de dos y tres, en vertical y horizontal, con la cabeza centrada, ladeada, en movimiento, pegada al borde y con dos personas juntas. Con sitio, exige además que la persona tape algo y que el texto sea grande y esté centrado en ella.
+
+Se probó en Linux y en Windows con DirectML, con clips de 3 s. detras solo queda claramente detrás cuando hay aire sobre la cabeza y la persona se mueve poco; si no, avisa. Los rótulos de los demás efectos no detectan caras: en un primerísimo plano hay que moverlos con `desplazamiento` tras ver la revisión. Un objeto que la persona sostiene puede quedar oscurecido o a medias en foco.
+
 ## Inventario de la entrega
 
 Las dependencias descargadas y los vídeos de prueba quedan fuera de la entrega.
