@@ -1,6 +1,6 @@
 ---
 name: efectos
-description: Aplica uno de 14 efectos a un vídeo local, con texto en español, y entrega una copia MP4 junto al original. También guarda la marca de la persona (sus colores, su letra, su logotipo o lo que diga su web) para que todos los efectos salgan con ella.
+description: Aplica uno de 35 efectos a un vídeo local, con texto en español, y entrega una copia MP4 junto al original. También guarda la marca de la persona (sus colores, su letra, su logotipo o lo que diga su web) para que todos los efectos salgan con ella.
 argument-hint: "[efecto] [vídeo] [texto o momento opcionales]"
 ---
 
@@ -30,6 +30,8 @@ Usa el nombre, alias o descripción que encaje. Acepta tildes y espacios en espa
 | cifras | over-the-shoulder | Dos tarjetas. Dos `items`, dos `valores` y una `unidad`. |
 | orbita | orbit | Seis fotos del vídeo giran alrededor de la persona. Seis `items`. |
 | seguir | follow | Simula una pulsación. `cuenta`, `antes` y `despues`. No conecta con redes sociales. |
+
+Consulta los otros 21 efectos, sus alias, ajustes y tiempos en [Los 35 efectos](README.md#los-35-efectos).
 
 ## La marca de la persona
 
@@ -73,8 +75,8 @@ Al terminar, di en una frase qué has guardado y transmite las líneas `AVISO`. 
 
 1. Localiza el vídeo desde la carpeta del usuario. Si hay varias opciones posibles o falta un dato indispensable, haz una sola pregunta breve con lo que falte. Usa los textos que te dé y el momento indicado. Si solo pide probar un efecto, usa los ejemplos sin preguntar. Para datos reales, pide las cifras o la cuenta que falten. No las inventes.
 2. Mira el vídeo antes de elegir. Ejecuta `node "${CLAUDE_SKILL_DIR}/efectos.mjs" revisar "/ruta/mi vídeo.mp4"` y abre con la herramienta Read la imagen cuya ruta imprime (seis instantes, de izquierda a derecha y de arriba abajo). Fíjate en dónde está la cara, cuánto aire queda y en qué momento la persona se mueve menos. La persona no toca archivos: el momento, el texto y la posición los decides tú.
-3. Elige un texto corto. Consulta `efectos/<alias>/params.json` (para seguir, `efectos/seguir/params.json`). Si hace falta personalizar, crea un JSON UTF-8 temporal solo con los cambios, sin editar la plantilla. Sustituye listas completas. Por ejemplo, `{"palabra":"¡HOLA!","entrada":1.5,"duracion":2,"color":"#FFC740"}`. Los tiempos son segundos. Sin ajustes, el efecto entra al principio (congelar hacia 1,25 s) y dura hasta el final; en foco, detras, cifras y orbita, como mucho 60 s. Si el vídeo dura más de un minuto y la persona no ha dicho qué parte quiere, pregúntaselo en una frase antes de empezar. Si se indica un tramo, antes y después se ve el vídeo en movimiento. Elige un tramo que quepa en el vídeo.
-4. Para foco, detras, cifras y orbita, avisa de que separar la silueta puede tardar más que reproducir el vídeo. Comunica la estimación que imprime el proceso. Windows intenta DirectML y vuelve a CPU si no puede. Mac usa CPU. Para forzar CPU usa `{"motor":"cpu"}`.
+3. Elige un texto corto. Consulta `efectos/<alias>/params.json` (para seguir, `efectos/seguir/params.json`). Si hace falta personalizar, crea un JSON UTF-8 temporal solo con los cambios, sin editar la plantilla. Sustituye listas completas. Por ejemplo, `{"palabra":"¡HOLA!","entrada":1.5,"duracion":2,"color":"#FFC740"}`. Los tiempos son segundos. En las 21 plantillas con `duracion` usa los tiempos del README. En las demás, sin ajustes, el efecto entra al principio (congelar hacia 1,25 s) y dura hasta el final; en foco, detras, cifras y orbita, como mucho 60 s. Si el vídeo dura más de un minuto y la persona no ha dicho qué parte quiere, pregúntaselo en una frase antes de empezar. Si se indica un tramo, antes y después se ve el vídeo en movimiento. Elige un tramo que quepa en el vídeo.
+4. Para los efectos con recorte indicados en el README, avisa de que separar la silueta puede tardar más que reproducir el vídeo. Comunica la estimación que imprime el proceso. Windows intenta DirectML y vuelve a CPU si no puede. Mac usa CPU. Para forzar CPU usa `{"motor":"cpu"}`.
 5. Ejecuta `node "${CLAUDE_SKILL_DIR}/efectos.mjs" foco "/ruta/mi vídeo.mp4"`, sustituyendo efecto y ruta. Pasa el JSON opcional como tercer argumento. Usa argumentos literales y rutas absolutas entrecomilladas. Elimina solo el JSON temporal que hayas creado. No conviertas el vídeo antes: el script acepta lo que sale de un móvil o de una captura de pantalla. Los vídeos largos o en 4K tardan minutos, así que lanza la orden en segundo plano o con un plazo de al menos 10 minutos. El MP4 solo aparece cuando está terminado.
 6. **Mira el resultado antes de entregarlo. Es obligatorio.** El script imprime `Revisión (segundos …): /ruta/imagen.jpg`. Ábrela con Read y comprueba, instante por instante:
    - ningún rótulo tapa los ojos ni la boca de nadie;
