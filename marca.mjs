@@ -164,7 +164,12 @@ function escribir(marca) {
     fs.renameSync(parcial,destino)
   } catch(e) { throw new Aviso('No puedo guardar tu marca en «'+path.dirname(destino)+'»: comprueba que puedes escribir en esa carpeta.',e.stack) }
 }
-const quitar=()=>{ fs.rmSync(archivo(),{force:true}); console.log('Marca quitada: los efectos vuelven a sus colores y letra de serie.') }
+// unlink y no rm: en Windows, con tildes en la ruta, el rmSync de algunas versiones de Node no borra ni avisa.
+const quitar=()=>{
+  try { fs.unlinkSync(archivo()) }
+  catch(e) { if(e.code!=='ENOENT') throw new Aviso('No puedo borrar tu marca en «'+archivo()+'»: comprueba que nada la tiene abierta y repite.',e.stack) }
+  console.log('Marca quitada: los efectos vuelven a sus colores y letra de serie.')
+}
 
 function ver(marca=leerMarca()) {
   console.log(marca?'Tu marca: '+describir(marca)+'. Guardada en '+archivo():'No hay ninguna marca guardada: los efectos salen con sus colores y letra de serie.')

@@ -97,7 +97,7 @@ bien(orden({},'quitar'))
   // Una skill instalada con un enlace a otra carpeta también responde.
   fs.symlinkSync(raiz,en('enlace'),'junction')
   const r=spawnSync(process.execPath,[path.join(en('enlace'),'efectos.mjs'),'marca'],{encoding:'utf8',timeout:60000})
-  fs.rmSync(en('enlace'))
+  fs.unlinkSync(en('enlace')) // Solo el enlace: detrás está el repositorio.
   assert.match(bien(r),/No hay ninguna marca/)
 }
 console.log('OK guardar, ver, cambiar y quitar')
