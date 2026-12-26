@@ -59,7 +59,7 @@ Leer un WebM sin duración escrita y el último paso del guardado tienen un marg
 
 El HDR se ajusta a un máximo de 1000 nits: en un vídeo HDR10 (PQ) con luces más intensas, esas zonas salen en blanco sin detalle.
 
-No probé archivos grabados con un iPhone o un Android reales, vídeos en 4K ni DirectML después de estos cambios. El vídeo de 5 minutos de la prueba es de 90 × 160.
+No probé archivos grabados con un iPhone o un Android reales. El 4K y DirectML se probaron después (último apartado). El vídeo de 5 minutos de la prueba es de 90 × 160.
 
 ## Repetir las pruebas
 
@@ -97,6 +97,7 @@ Las dependencias descargadas y los vídeos de prueba quedan fuera de la entrega.
 | `efectos.mjs`, `motor.mjs`, `base.html`, `recorte.mjs` | Selección y tiempos, codificación y audio, composición y recorte local. |
 | `pruebas/clip.mjs`, `pruebas/probar.mjs` | Generación del dibujo y verificación automática. |
 | `pruebas/entradas.mjs` | Vídeos de móvil generados y mensajes de error. |
+| `pruebas/instalar.mjs`, `borrar.mjs` | Fallos del instalador, y borrado de carpetas que también funciona con tildes en Windows. |
 
 Cada carpeta de la segunda columna contiene exactamente `composicion.js` para el dibujo del efecto y `params.json` para sus ejemplos. La tercera columna identifica cada vista previa.
 
@@ -116,3 +117,30 @@ Cada carpeta de la segunda columna contiene exactamente `composicion.js` para el
 | cifras | `efectos/over-the-shoulder/` | `galeria/cifras.jpg` |
 | orbita | `efectos/orbit/` | `galeria/orbita.jpg` |
 | seguir | `efectos/seguir/` | `galeria/seguir.jpg` |
+
+
+## Prueba en limpio, 26 de diciembre de 2026
+
+Clon nuevo en Windows 11 (AMD Radeon 890M, Node 24.11.1), en una carpeta temporal con espacios, tildes y «%» que se borró al acabar. `node instalar.mjs` tardó 20 s con el Chrome del equipo y, al repetirlo, 2 s.
+
+Los 14 efectos se probaron sobre ocho vídeos: HEVC, HDR HLG, vertical girado por rotación, ritmo variable, sin sonido, horizontal con dos personas, 4K y uno de 1 minuto. Las 112 salidas se decodifican enteras y conservan medidas, duración y sonido. El recorte fue siempre por DirectML. Las personas salen de vídeos de banco (Mixkit); el HDR y el giro se generaron a partir de ellos.
+
+| Vídeo | Efectos sin recorte | foco, detras, cifras y orbita |
+|---|---:|---:|
+| 1080p, 4 s | 5 a 14 s | 15 a 34 s |
+| 4K, 4 s | 12 a 27 s | 72 a 86 s |
+| 720 × 1280, 1 minuto | 25 a 61 s | 143 a 146 s |
+
+Se corrigieron tres fallos:
+
+- Con Node 24.11.1 en Windows, `fs.rmSync` no borraba carpetas si la ruta llevaba tildes o eñes, y no daba error. Quedaban carpetas «sin-terminar» junto a los vídeos. El job de Windows de GitHub Actions usa ahora esa versión: sin el arreglo fallaban 7 de 32 casos.
+- Con el disco lleno, el instalador culpaba a la conexión.
+- Con `--chrome-local`, repetir la instalación podía borrar un Chrome ya descargado.
+
+Al cancelar con Ctrl+C no queda nada junto al vídeo. Si se mata el proceso a la fuerza, queda la carpeta provisional, sin ningún MP4 publicado, y la siguiente orden la borra.
+
+Límites que siguen:
+
+- En Ubuntu 24.04 sin Google Chrome, el Chrome que descarga el instalador no arranca y hay que instalar Google Chrome.
+- detras con la palabra de ejemplo va delante o casi no se tapa en varios vídeos. En un plano que se acerca mucho puede caer sobre la boca, y en otro la cabeza tapó tanto la P de «¡UPS!» que cuesta leerla. Hay que mirar la revisión y repetir.
+- No se ha probado con un vídeo HDR grabado por un iPhone ni con otros archivos de un móvil real.

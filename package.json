@@ -3,7 +3,7 @@
   "private": true,
   "license": "MIT",
   "engines": { "node": ">=22.19.0" },
-  "scripts": { "instalar": "node instalar.mjs", "test": "node pruebas/texto.mjs && node pruebas/entradas.mjs && node pruebas/probar.mjs" },
+  "scripts": { "instalar": "node instalar.mjs", "test": "node pruebas/instalar.mjs && node pruebas/texto.mjs && node pruebas/entradas.mjs && node pruebas/probar.mjs" },
   "dependencies": {
     "@ffmpeg-installer/ffmpeg": "1.1.0",
     "@ffprobe-installer/ffprobe": "2.1.2",

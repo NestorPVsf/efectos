@@ -3,6 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import {createHash} from 'node:crypto'
 import {fileURLToPath} from 'node:url'
+import {borrar} from './borrar.mjs'
 import {abrirChrome,Aviso,codificar,explicar,fotograma,fotogramas,leer,raiz,sondear} from './motor.mjs'
 import {colocar,hoja,medida,mirarTandas} from './mirar.mjs'
 
@@ -29,7 +30,8 @@ export function publicar(parcial,base) {
     try { fs.closeSync(fs.openSync(destino,'wx')) }
     catch(e) { if(e.code==='EEXIST') continue; throw e }
     try { fs.renameSync(parcial,destino); return destino }
-    catch(e) { fs.rmSync(destino,{force:true}); throw e }
+    // Solo la reserva vacía: nunca un borrado de carpetas con el nombre del vídeo.
+    catch(e) { fs.unlinkSync(destino); throw e }
   }
 }
 
@@ -41,7 +43,7 @@ const PROVISIONAL='sin-terminar-'+createHash('sha256').update(os.hostname()).dig
 function barrer(carpeta) {
   for(const nombre of fs.readdirSync(carpeta)){
     const pid=nombre.startsWith(PROVISIONAL) && /^(\d+)-\w{6}$/.exec(nombre.slice(PROVISIONAL.length))?.[1]
-    if(pid && !vivo(Number(pid))) try { fs.rmSync(path.join(carpeta,nombre),{recursive:true,force:true}) } catch {}
+    if(pid && !vivo(Number(pid))) try { borrar(path.join(carpeta,nombre)) } catch {}
   }
 }
 
@@ -123,8 +125,8 @@ export async function render(nombre,entrada,params={}) {
     temporal=fs.mkdtempSync(path.join(carpeta,PROVISIONAL+process.pid+'-'))
   } catch(e) { throw new Aviso('No puedo escribir en la carpeta del vídeo: copia el vídeo a Descargas y repite.',e.stack) }
   const parcial=path.join(temporal,'video.mp4')
-  const borrar=()=>{ try { fs.rmSync(temporal,{recursive:true,force:true,maxRetries:10,retryDelay:100}) } catch {} }
-  process.once('exit',borrar)
+  const recoger=()=>{ try { borrar(temporal) } catch {} }
+  process.once('exit',recoger)
   if(recorta && params.duracion===undefined && quedan>TOPE)
     console.log('El vídeo es largo: aplico el efecto '+TOPE+' s desde el segundo '+(+p.entrada.toFixed(2))+' y el resto queda igual. Para otro tramo, indica inicio y duración.')
   const inicio=Date.now()
@@ -162,8 +164,8 @@ export async function render(nombre,entrada,params={}) {
     for(const aviso of await page.evaluate(()=>[...avisos])) console.log('AVISO: '+aviso)
     destino=publicar(parcial,base)
   } finally {
-    process.off('exit',borrar)
-    borrar()
+    process.off('exit',recoger)
+    recoger()
     await red?.cerrar()
     await browser?.close()
   }
