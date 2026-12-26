@@ -10,7 +10,7 @@ if(!window.vacio){
     avisos.add('Fondo estimado con los bordes visibles. Para recuperar los objetos ocultos usa «fondo» con una foto del sitio vacío.')
     const r=Math.min(W,H)*.013
     vacio.filter='blur('+r+'px)'
-    vacio.drawImage(limpio(),-r*3,-r*3,W+r*6,H+r*6)
+    vacio.drawImage(limpio(.023),-r*3,-r*3,W+r*6,H+r*6)
   }
 }
 c.globalAlpha=suave(u/.12)

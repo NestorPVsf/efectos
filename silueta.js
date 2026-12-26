@@ -36,9 +36,9 @@ function cabeza(){
 // decorado visible (alfa premultiplicado). Al volver a subir, el color
 // interpolado entra por detrás de los huecos y conserva el detalle exterior.
 const niveles=[]
-function limpio(){
+function limpio(margen=.009){
   reducido.clearRect(0,0,w,h)
-  reducido.filter='blur('+Math.max(w,h)*.009+'px)'
+  reducido.filter='blur('+Math.max(w,h)*margen+'px)'
   reducido.drawImage(mask.canvas,0,0)
   reducido.filter='none'
   const borde=reducido.getImageData(0,0,w,h)
