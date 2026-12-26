@@ -86,6 +86,27 @@ Las pruebas anteriores usaban un dibujo. Con vídeos de banco de una y dos perso
 
 Se probó en Linux y en Windows con DirectML, con clips de 3 s. detras solo queda claramente detrás cuando hay aire sobre la cabeza y la persona se mueve poco; si no, avisa. Los rótulos de los demás efectos no detectan caras: en un primerísimo plano hay que moverlos con `desplazamiento` tras ver la revisión. Un objeto que la persona sostiene puede quedar oscurecido o a medias en foco.
 
+## La marca de la persona, 26 de diciembre de 2026
+
+La marca se guarda en `.efectos/marca.json`, en la carpeta del usuario. Lleva dentro la letra y el logotipo, así que no depende de otros archivos ni de internet después de guardarla.
+
+- Sin marca, los 14 efectos dan la misma imagen, byte a byte, que la versión anterior: se compararon cinco fotogramas de cada uno, en vertical y en horizontal, en Linux.
+- El color principal sale tal cual sobre el vídeo. Encima de un panel, un color que no llega a un contraste de 3,5 a 1 se aclara sin cambiar de tono, contando con el peor caso, un vídeo blanco detrás.
+- En detras se mide el fondo detrás de cada letra. Si más de una quinta parte de una letra no llega a 3 a 1, el texto pasa a la versión clara del color o lleva un borde.
+- `node pruebas/marca.mjs` prueba 648 combinaciones de uno a tres colores. Después dibuja los 14 efectos con cinco marcas extremas (casi negro, blanco, rojo, verde con coral y amarillo con gris) sobre fondos blanco, negro, gris y del mismo color de la marca, y mide en los píxeles el contraste de 2220 textos. También guarda, cambia y quita la marca, y descarga una letra de Google Fonts por su nombre.
+- La imagen [antes y después](galeria/marca.jpg) usa una panadería inventada. La prueba la vuelve a crear en `pruebas/salidas/`.
+
+Una letra se busca en [Fontsource](https://fontsource.org), que reparte letras libres, y se guarda un solo grosor: el 700 o el más parecido. No se admiten colecciones TTC. El fondo de detras se mira en los instantes que sirven para colocar el texto, entre 4 y 16; si cambia de golpe entre dos de ellos, no se nota.
+
+Lo que llega de fuera tiene límites, y cada uno tiene su prueba en `pruebas/marca.mjs`:
+
+- Solo se descarga por https, por el puerto normal y de direcciones públicas. Se mira la dirección real a la que se conecta, también en cada redirección. Hay un plazo de 30 segundos (60 para toda una web), que también corta un DNS que no contesta.
+- `logo` solo admite direcciones https y `letra` solo un nombre. Los archivos de la persona van aparte, en `archivoLogo` y `archivoLetra`, y no se abren rutas de red como `\\equipo\carpeta`: en Windows, abrirlas manda la contraseña cifrada de la persona a ese equipo. La página de la persona se baja con `efectos.mjs web`, que lee las direcciones de un JSON, así que nada escrito en una web pasa por la terminal.
+- La descarga se corta en cuanto pasa de 10 MB (5 MB por archivo en `efectos.mjs web`). Un logotipo de más de 40 millones de píxeles se rechaza antes de abrirlo. De un SVG solo se dibujan las formas de una lista; si lleva imágenes, filtros, animaciones o cita algo de fuera, se rechaza y se pide un PNG.
+- Si `.efectos` o `marca.json` son enlaces a otro sitio, no se escribe ni se borra nada.
+- Los nombres que se imprimen solo llevan letras, números y algún signo, y de una redirección solo sale el dominio: una web no puede fabricar líneas en lo que lee Claude.
+- Si la letra, el logotipo o los colores guardados están estropeados, esa parte sale de serie y el script lo avisa.
+
 ## Inventario de la entrega
 
 Las dependencias descargadas y los vídeos de prueba quedan fuera de la entrega.
@@ -94,9 +115,12 @@ Las dependencias descargadas y los vídeos de prueba quedan fuera de la entrega.
 |---|---|
 | `README.md`, `SKILL.md`, `LICENSE`, `INFORME.md` | Uso y licencias de terceros, instrucciones para Claude Code, licencia MIT y resultados. |
 | `instalar.mjs`, `package.json`, `package-lock.json`, `.gitignore` | Instalación repetible, versiones y exclusión de archivos locales. |
+| `marca.mjs` | Guarda la marca de la persona y reparte sus colores. |
+| `descargas.mjs` | Descargas y archivos de la persona, con sus límites. |
 | `efectos.mjs`, `motor.mjs`, `base.html`, `recorte.mjs` | Selección y tiempos, codificación y audio, composición y recorte local. |
 | `pruebas/clip.mjs`, `pruebas/probar.mjs` | Generación del dibujo y verificación automática. |
 | `pruebas/entradas.mjs` | Vídeos de móvil generados y mensajes de error. |
+| `pruebas/marca.mjs` | Marca de ejemplo, contraste de cada texto e imagen de antes y después. |
 | `pruebas/instalar.mjs`, `borrar.mjs` | Fallos del instalador, y borrado de carpetas que también funciona con tildes en Windows. |
 
 Cada carpeta de la segunda columna contiene exactamente `composicion.js` para el dibujo del efecto y `params.json` para sus ejemplos. La tercera columna identifica cada vista previa.

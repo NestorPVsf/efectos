@@ -38,6 +38,22 @@ Foco, detrás, cifras y órbita separan a la persona del fondo. Funcionan sin ta
 
 Claude mira varios fotogramas del resultado antes de dártelo y repite si un rótulo tapa la cara o algo no se lee. En detrás, el texto sale grande, centrado en ti y con tu cabeza tapando un poco las letras por abajo. Queda mejor con una palabra corta y con algo de aire por encima de la cabeza.
 
+### Con tu marca
+
+Dilo una vez y todos los efectos saldrán con tus colores, tu letra y tu logotipo:
+
+```text
+/efectos usa mis colores, verde #0F5C4A y coral #FF7A59, y la letra Poppins
+/efectos coge los colores y la letra de mi web, www.example.com
+/efectos este es mi logotipo: logo.png
+```
+
+![Los mismos efectos antes y después de guardar una marca inventada](galeria/marca.jpg)
+
+Si un color no se lee bien, se aclara o lleva un borde, y te lo dice. La letra puede ser un archivo tuyo o cualquiera de Google Fonts. El logotipo solo aparece en seguir y en gráfico.
+
+La marca se guarda en la carpeta `.efectos` de tu usuario, así que sigue ahí aunque actualices o reinstales. Para cambiarla o dejar de usarla, pídelo igual: «enséñame mi marca», «cambia el coral por un azul», «este vídeo, sin mi marca» o «quita mi marca».
+
 ### Instalación para Claude Code
 
 Guarda el repositorio completo en `~/.claude/skills/efectos/`, con `SKILL.md` en la raíz (con `git clone` o descomprimiendo el ZIP del repositorio). En Windows, `~` es la carpeta del usuario. Respeta las copias existentes. Comprueba Node.js ≥ 22.19 y npm. Si faltan, instala Node LTS con el gestor del equipo o indica en una frase qué falta. Ejecuta `node instalar.mjs` en esa carpeta. La primera vez necesita internet y 1,5 GB libres, y puede tardar varios minutos. En Linux, si el instalador dice que Chrome no arranca, instala Google Chrome y repite. Si el comando no aparece, abre otra sesión de Claude Code.

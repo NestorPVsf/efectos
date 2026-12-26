@@ -6,6 +6,8 @@ import {fileURLToPath} from 'node:url'
 import {borrar} from './borrar.mjs'
 import {abrirChrome,Aviso,codificar,explicar,fotograma,fotogramas,leer,raiz,sondear} from './motor.mjs'
 import {colocar,hoja,medida,mirarTandas} from './mirar.mjs'
+import {bajarWeb} from './descargas.mjs'
+import {describir,leerMarca,ordenar,vestir} from './marca.mjs'
 
 export const alias={
   cristal:'glass-widgets',lista:'todo','linea-tiempo':'timeline',titulares:'match-cut',
@@ -47,7 +49,7 @@ function barrer(carpeta) {
   }
 }
 
-export async function preparar(browser,dir,p,W,H,total,clip) {
+export async function preparar(browser,dir,p,W,H,total,clip,letra) {
   const page=await browser.newPage()
   const fuente=archivo=>fs.readFileSync(path.join(raiz,'node_modules',archivo)).toString('base64')
   const html=leer('base.html').replaceAll('@W@',W).replaceAll('@H@',H).replaceAll('@D@',total)
@@ -67,7 +69,15 @@ export async function preparar(browser,dir,p,W,H,total,clip) {
     const t=Math.min(total-1/p.fps,p.entrada+j*p.duracion/6)
     fotos.push(fotograma(clip,t,320).toString('base64'))
   }
-  await page.evaluate(async fotos=>{
+  const rotas=await page.evaluate(async(fotos,letra)=>{
+    const rotas=[]
+    // La letra de la marca toma el nombre de las de serie: se dibuja y se mide con ella, y los signos
+    // que le falten salen de la de serie. «lnum»: cifras de la altura de las mayúsculas, no las antiguas.
+    if(letra) try {
+      const caras=[['Any','100 900'],['Inter','700']].map(([familia,weight])=>new FontFace(familia,Uint8Array.fromBase64(letra),{weight,featureSettings:'"lnum"'}))
+      await Promise.all(caras.map(cara=>cara.load()))
+      for(const cara of caras) document.fonts.add(cara)
+    } catch { M.letra=false; rotas.push('la letra') }
     await Promise.all([document.fonts.load('900 80px Any'),document.fonts.load('700 50px Inter')])
     for(const jpg of fotos){
       const im=new Image()
@@ -75,7 +85,11 @@ export async function preparar(browser,dir,p,W,H,total,clip) {
       await im.decode()
       photos.push(im)
     }
-  },fotos)
+    if(logo) try { logo.src='data:image/png;base64,'+M.logo.png; await logo.decode() }
+    catch { logo=null; rotas.push('el logotipo') }
+    return rotas
+  },fotos,letra)
+  if(rotas.length) console.log('AVISO: no se puede abrir '+rotas.join(' ni ')+' de tu marca. El vídeo sale sin eso; vuelve a guardarlo.')
   return page
 }
 
@@ -97,7 +111,9 @@ export async function render(nombre,entrada,params={}) {
   const info=sondear(clip)
   const {tasa,fps,duracion:total,ancho:W,alto:H}=info
   const plantilla=JSON.parse(leer(dir+'/params.json'))
-  const p={...plantilla,...params,fps,fotos:plantilla.fotos}
+  // {"marca":false} deja este vídeo con el aspecto de serie.
+  const marca=params.marca===false?null:leerMarca()
+  const p={...plantilla,...marca?.colores&&{color:marca.colores[0]},...params,fps,fotos:plantilla.fotos}
   const recorta=conRecorte.includes(key)
   p.entrada=params.entrada??Math.min(plantilla.entrada,total*.42)
   if(!Number.isFinite(p.entrada)||p.entrada<0||p.entrada>=total)
@@ -117,6 +133,8 @@ export async function render(nombre,entrada,params={}) {
   }
   if(key==='detras'&&!String(p.palabra).trim()) throw new Aviso('Escribe la palabra que va detrás.')
   if(key==='detras'&&params.desplazamiento!==undefined) console.log('AVISO: en detras el texto se coloca solo; «desplazamiento» no se aplica.')
+  p.marca=marca?vestir(marca,params.color):undefined
+  if(marca) console.log('Con tu marca: '+describir(marca)+'.')
   // Se escribe en una carpeta provisional y solo se publica al acabar: nunca queda un MP4 a medias.
   const base=path.join(carpeta,name+'-'+key)
   let temporal
@@ -133,7 +151,7 @@ export async function render(nombre,entrada,params={}) {
   let browser,red,destino,tandas
   try {
     browser=await abrirChrome()
-    const page=await preparar(browser,dir,p,W,H,total,clip)
+    const page=await preparar(browser,dir,p,W,H,total,clip,marca?.letra?.datos)
     if(recorta) red=await (await import('./recorte.mjs')).recortador(p.motor)
     if(key==='detras'||key==='cifras') tandas=await colocar(key,page,red,p,clip,info)
     // Colocar puede alargar el texto, así que se cuenta después.
@@ -184,10 +202,14 @@ function ajustes(archivo) {
   catch(e) { throw new Aviso('No puedo leer los ajustes: revisa que el archivo exista y sea un JSON válido.',e.stack) }
 }
 
-if(process.argv[1]===fileURLToPath(import.meta.url)){
+// Si la skill está instalada con un enlace, la ruta de la orden no es la del archivo: sin esto no haría nada.
+const real=ruta=>{ try { return fs.realpathSync(ruta) } catch { return ruta } }
+if(process.argv[1]&&real(process.argv[1])===real(fileURLToPath(import.meta.url))){
   const [nombre,clip,json]=process.argv.slice(2)
   try {
     if(nombre==='revisar') revisar(clip)
+    else if(nombre==='web') await bajarWeb(ajustes(clip??''))
+    else if(nombre==='marca') await ordenar(clip,ajustes)
     else await render(nombre,clip,json?ajustes(json):{})
   }
   catch(e) { console.error(explicar(e)); process.exitCode=1 }

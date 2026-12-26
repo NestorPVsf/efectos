@@ -4,12 +4,16 @@ c.translate(540,1310+210*(1-a))
 const scale=.88+.12*a-.09*press+.13*bounce
 c.scale(scale,scale)
 c.shadowColor='#08031980';c.shadowBlur=34;c.shadowOffsetY=18
-box(-423,-99,846,198,66,ink)
+// Un símbolo hace de foto de perfil; un logotipo alargado ahí no se leería.
+const perfil=logo&&logo.width<logo.height*1.7&&logo.height<logo.width*1.7
+if(perfil)c.translate(45,0)
+box(perfil?-513:-423,-99,perfil?936:846,198,66,ink)
 c.shadowColor='transparent'
-label(p.cuenta,-208,0,45,cream,356)
-const rgb=[1,3,5].map(i=>parseInt(gold.slice(i,i+2),16))
-const fg=rgb[0]*.299+rgb[1]*.587+rgb[2]*.114>145?ink:'#ffffff'
-box(-4,-78,404,156,50,done?gold:cream)
+if(perfil)ficha(-488,-65,130,130,65)
+label(p.cuenta,perfil?-184:-208,0,45,cream,perfil?312:356)
+const rgb=[1,3,5].map(i=>parseInt(claro.slice(i,i+2),16))
+const fg=rgb[0]*.299+rgb[1]*.587+rgb[2]*.114>145||M.tinta?ink:'#ffffff'
+box(-4,-78,404,156,50,done?claro:cream)
 label(done?p.despues:p.antes,198,0,58,done?fg:ink,344)
 if(done){
  for(let i=0;i<7;i++){

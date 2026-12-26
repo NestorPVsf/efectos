@@ -9,6 +9,8 @@ import {createRequire} from 'node:module'
 import {pathToFileURL} from 'node:url'
 import {publicar,render} from '../efectos.mjs'
 import {abrirChrome,codificar,ff,fotogramas,leer,pistas,PLAZOS,raiz,sondear} from '../motor.mjs'
+// La marca de quien ejecuta las pruebas no cuenta.
+process.env.EFECTOS_MARCA=path.join(import.meta.dirname,'salidas','sin-marca')
 
 const salida=path.join(import.meta.dirname,'salidas')
 fs.mkdirSync(salida,{recursive:true})

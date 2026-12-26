@@ -13,7 +13,8 @@ const binario = nombre => require('@'+nombre+'-installer/'+nombre).path
 
 // El mensaje de un Aviso es lo que lee la persona: una frase que dice qué hacer.
 export class Aviso extends Error {
-  constructor(mensaje,detalle) { super(mensaje); this.detalle=detalle }
+  // Siempre en una línea: dentro puede ir un texto ajeno que quiera parecer otra línea de la salida.
+  constructor(mensaje,detalle) { super(mensaje.replace(/[\p{C}\p{Zl}\p{Zp}]+/gu,' ')); this.detalle=detalle }
 }
 export function explicar(e) {
   let frase = e instanceof Aviso ? e.message : null

@@ -7,9 +7,9 @@ actual=g.delante?null:escalado(g,k)
 c.resetTransform();c.globalAlpha=entra
 c.translate(g.cx,g.cy);c.scale(k,k);c.translate(-g.cx,-g.cy)
 c.font=fuente(g.size);c.textAlign='left';c.textBaseline='alphabetic'
-c.fillStyle=amber(g.y0,g.alto)
-if(g.delante){
-  c.lineJoin='round';c.lineWidth=g.size*.14;c.strokeStyle=ink
+c.fillStyle=g.color||(M.tinta?gold:amber(g.y0,g.alto))
+if(g.delante||g.borde){
+  c.lineJoin='round';c.lineWidth=g.size*(g.delante?.14:.08);c.strokeStyle=sobre
   for(const l of g.lineas)c.strokeText(l.texto,l.x,l.y)
 }
 for(const l of g.lineas)c.fillText(l.texto,l.x,l.y)

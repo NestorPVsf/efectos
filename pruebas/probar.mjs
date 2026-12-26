@@ -4,6 +4,8 @@ import path from 'node:path'
 import {alias,conRecorte,render} from '../efectos.mjs'
 import {ff,pistas} from '../motor.mjs'
 import {casos,clip} from './clip.mjs'
+// La marca de quien ejecuta las pruebas no cuenta.
+process.env.EFECTOS_MARCA=path.join(import.meta.dirname,'salidas','sin-marca')
 
 const [modo='cpu',tipo='todos',...seleccion]=process.argv.slice(2)
 assert(['cpu','dml','auto'].includes(modo))

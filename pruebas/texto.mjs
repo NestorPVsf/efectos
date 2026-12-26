@@ -8,6 +8,8 @@ import {colocar,hoja,mirarTandas} from '../mirar.mjs'
 import {abrirChrome,raiz,sondear} from '../motor.mjs'
 import {limpiar} from '../recorte.mjs'
 import {clip} from './clip.mjs'
+// La marca de quien ejecuta las pruebas no cuenta.
+process.env.EFECTOS_MARCA=path.join(import.meta.dirname,'salidas','sin-marca')
 
 // Recorte: se queda la gente de delante y las manos; fuera velos y gente pequeña del fondo.
 {
