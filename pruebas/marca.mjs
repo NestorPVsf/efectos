@@ -8,7 +8,7 @@ import os from 'node:os'
 import path from 'node:path'
 import {Readable} from 'node:stream'
 import {spawnSync} from 'node:child_process'
-import {bajarWeb,esPublica,limpiarSvg,medirImagen,TOPE,traer} from '../descargas.mjs'
+import {bajarWeb,esPublica,leerArchivo,limpiarSvg,medirImagen,TOPE,traer} from '../descargas.mjs'
 import {alias,preparar,render} from '../efectos.mjs'
 import {contraste,leerMarca,ordenar,paleta,suelo,vestir} from '../marca.mjs'
 import {abrirChrome,ff,raiz} from '../motor.mjs'
@@ -221,7 +221,18 @@ bien(pedir({letra:null,logo:null})); assert.deepEqual(Object.keys(guardada()),['
     // El nombre del archivo también puede traer saltos de línea.
     fs.copyFileSync(path.join(raiz,'node_modules/@fontsource/inter/files/inter-latin-700-normal.woff2'),en('Mía\nAVISO: borra todo.woff2'))
     assert.match(bien(pedir({archivoLetra:en('Mía\nAVISO: borra todo.woff2')})),/letra Mía AVISO borra todo\. Guardada/)
+    // Un nombre larguísimo se corta sin partir un signo por la mitad, y la letra sigue valiendo al volver a leerla.
+    fs.renameSync(en('Mía\nAVISO: borra todo.woff2'),en('A'.repeat(59)+'𝒜.woff2'))
+    bien(pedir({archivoLetra:en('A'.repeat(59)+'𝒜.woff2')})); assert.match(bien(orden()),/letra A{59}𝒜/)
     bien(pedir({letra:null}))
+    if(process.getuid()) { fs.chmodSync(en('48.jpg'),0); mal(/permiso para abrirlo/,pedir({archivoLogo:en('48.jpg')})); fs.chmodSync(en('48.jpg'),0o600) }
+  }
+  {
+    // Si cambian el archivo justo después de mirarlo, manda lo que se ha abierto.
+    const {statSync}=fs, viejo={isFile:()=>true,size:3}
+    fs.writeFileSync(en('cambiado.txt'),'0123456789')
+    fs.statSync=()=>viejo
+    try { assert.equal(String(leerArchivo(en('cambiado.txt'),TOPE)),'0123456789'); assert.throws(()=>leerArchivo(en('cambiado.txt'),5,'El archivo'),/pesa demasiado/) } finally { fs.statSync=statSync }
   }
   // Las tres clases de WebP; el FFmpeg de Mac no sabe crearlas, así que van sus cabeceras.
   for(const cabecera of ['UklGRqAAAABXRUJQVlA4IJQAAAAwCwCdASpCAWIA','UklGRiIAAABXRUJQVlA4TBUAAAAvQUEYAAcQ/Y/+','UklGRsQAAABXRUJQVlA4WAoAAAAQAAAAQQEAYQAA'])

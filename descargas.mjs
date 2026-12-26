@@ -82,13 +82,19 @@ export async function traer(direccion,tope=TOPE,fin=Date.now()+30000) {
 
 /** Un archivo normal de la persona, o null. Ni carpetas, ni tuberías, ni /dev/zero. */
 export function leerArchivo(ruta,tope,que) {
-  const s=fs.statSync(ruta,{throwIfNoEntry:false})
-  if(!s?.isFile()) return null
-  if(s.size>tope) throw pesado(tope,que)
-  const datos=Buffer.alloc(s.size), f=fs.openSync(ruta,'r')
-  let n=0
-  try { for(let leidos;n<s.size&&(leidos=fs.readSync(f,datos,n,s.size-n,null));) n+=leidos } finally { fs.closeSync(f) }
-  return datos.subarray(0,n)
+  if(!fs.statSync(ruta,{throwIfNoEntry:false})?.isFile()) return null
+  // Se vuelve a mirar ya abierto: entre medias pueden haberlo cambiado, y una tubería no debe dejarlo esperando.
+  const f=fs.openSync(ruta,fs.constants.O_RDONLY|(fs.constants.O_NONBLOCK??0))
+  try {
+    const s=fs.fstatSync(f)
+    if(!s.isFile()) return null
+    if(s.size>tope) throw pesado(tope,que)
+    const datos=Buffer.alloc(s.size)
+    let n=0
+    for(let leidos;n<s.size&&(leidos=fs.readSync(f,datos,n,s.size-n,null));) n+=leidos
+    if(n!==s.size) throw Error('el archivo ha cambiado mientras se leía')
+    return datos
+  } finally { fs.closeSync(f) }
 }
 
 /** Tipo y medidas de un PNG, JPG o WebP leyendo solo la cabecera, sin abrir la imagen. Ante algo raro, null. */

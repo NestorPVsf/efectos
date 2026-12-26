@@ -111,7 +111,9 @@ export function vestir(marca,color) {
 function suyo(ruta,que) {
   // En Windows, abrir \\equipo\carpeta manda la contraseña cifrada de la persona a ese equipo.
   if([ruta,path.resolve(ruta)].some(r=>/^\s*[\\/]{2}/.test(r))) throw new Aviso('No abro archivos de red: copia '+que+' a tu equipo y repite.')
-  const datos=leerArchivo(ruta,TOPE,('El archivo de '+que).replace('de el ','del '))
+  let datos
+  try { datos=leerArchivo(ruta,TOPE,('El archivo de '+que).replace('de el ','del ')) }
+  catch(e) { throw e instanceof Aviso?e:new Aviso('No puedo leer «'+ruta+'»: comprueba que tienes permiso para abrirlo y repite.',e.stack) }
   if(!datos?.length) throw new Aviso('No encuentro '+que+' en «'+ruta+'»: comprueba la ruta.')
   return datos
 }
@@ -149,8 +151,8 @@ async function buscarLetra(valor) {
 }
 function letraSuya(ruta) {
   if(!/\.(ttf|otf|woff2?)$/i.test(ruta)) throw new Aviso('La letra tiene que ser un archivo TTF, OTF o WOFF.')
-  const nombre=path.parse(ruta).name.normalize().replace(/[^\p{L}\p{N}]+/gu,' ').trim().slice(0,60)
-  return {nombre:nombre||'propia',datos:suyo(ruta,'la letra')}
+  const nombre=path.parse(ruta).name.normalize().replace(/[^\p{L}\p{N}]+/gu,' ').trim()
+  return {nombre:[...nombre].slice(0,60).join('')||'propia',datos:suyo(ruta,'la letra')}
 }
 
 // Corre en Chrome. Si la letra no se abre devuelve null; si se abre, los signos del español que le faltan.
