@@ -1,15 +1,14 @@
 // La marca de la persona: guardarla, verla, cambiarla y quitarla, y que con ella todo se lea.
 import assert from 'node:assert/strict'
 import dns from 'node:dns'
-import {EventEmitter,once} from 'node:events'
+import {EventEmitter} from 'node:events'
 import fs from 'node:fs'
 import https from 'node:https'
-import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import {Readable} from 'node:stream'
 import {spawnSync} from 'node:child_process'
-import {bajarWeb,esPublica,medirImagen,TOPE,traer} from '../descargas.mjs'
+import {bajarWeb,esPublica,limpiarSvg,medirImagen,TOPE,traer} from '../descargas.mjs'
 import {alias,preparar,render} from '../efectos.mjs'
 import {contraste,leerMarca,ordenar,paleta,suelo,vestir} from '../marca.mjs'
 import {abrirChrome,ff,raiz} from '../motor.mjs'
@@ -66,13 +65,13 @@ mal(/colores/,pedir({colores:['#111111','#222222','#333333','#444444']}))
 mal(/colores/,pedir({colores:[]}))
 mal(/«colores», «letra» y «logo»/,pedir({tamaño:3}))
 mal(/ajustes/,orden({},en('no está.json')))
-mal(/No encuentro la letra/,pedir({letra:en('no está.ttf')}))
-mal(/TTF, OTF o WOFF/,pedir({letra:en('Helvetica.ttc')}))
-mal(/No encuentro el logotipo/,pedir({logo:en('no está.png')}))
-fs.writeFileSync(en('roto.png'),'esto no es una imagen'); mal(/No puedo abrir el logotipo/,pedir({logo:en('roto.png')}))
-fs.copyFileSync(en('roto.png'),en('rota.ttf')); mal(/no se puede usar/,pedir({letra:en('rota.ttf')}))
+mal(/No encuentro la letra/,pedir({archivoLetra:en('no está.ttf')}))
+mal(/TTF, OTF o WOFF/,pedir({archivoLetra:en('Helvetica.ttc')}))
+mal(/No encuentro el logotipo/,pedir({archivoLogo:en('no está.png')}))
+fs.writeFileSync(en('roto.png'),'esto no es una imagen'); mal(/No puedo abrir el logotipo/,pedir({archivoLogo:en('roto.png')}))
+fs.copyFileSync(en('roto.png'),en('rota.ttf')); mal(/no se puede usar/,pedir({archivoLetra:en('rota.ttf')}))
 const griega=path.join(raiz,'node_modules/@fontsource/inter/files/inter-greek-700-normal.woff2')
-mal(/no se puede usar/,pedir({letra:griega}))
+mal(/no se puede usar/,pedir({archivoLetra:griega}))
 assert.deepEqual(guardada(),{colores:['#0B1F3A']},'Un error cambió la marca')
 
 // Letra libre por su nombre, como la dice la gente, y logotipo con sus colores.
@@ -80,12 +79,12 @@ mal(/No encuentro «Letra Que No Existe» entre las letras libres/,pedir({letra:
 assert.match(bien(pedir({letra:'bricolage grotesque'})),/letra Bricolage Grotesque/)
 assert.deepEqual(guardada().colores,['#0B1F3A'],'Cambiar la letra borró los colores')
 fs.writeFileSync(en('luna ñ.svg'),LUNA)
-assert.doesNotMatch(bien(pedir({logo:en('luna ñ.svg')})),/Colores sacados/)
-assert.match(bien(pedir({colores:null,logo:en('luna ñ.svg')})),/Colores sacados del logotipo/)
+assert.doesNotMatch(bien(pedir({archivoLogo:en('luna ñ.svg')})),/Colores sacados/)
+assert.match(bien(pedir({colores:null,archivoLogo:en('luna ñ.svg')})),/Colores sacados del logotipo/)
 assert.ok(HORNO.every(c=>guardada().colores.some(x=>contraste(c,x)<1.1)),'Colores del logotipo: '+guardada().colores)
 assert.ok(Math.abs(guardada().logo.ancho/guardada().logo.alto-1)<.15,'El logotipo guarda los márgenes')
 ff('-f','lavfi','-i','color=0xC8102E:size=400x100','-frames:v','1',en('largo.jpg'))
-bien(pedir({colores:null,logo:en('largo.jpg')}))
+bien(pedir({colores:null,archivoLogo:en('largo.jpg')}))
 assert.ok(guardada().logo.ancho===400&&guardada().colores.length===1,'JPG alargado: '+guardada().colores)
 bien(pedir({letra:null,logo:null})); assert.deepEqual(Object.keys(guardada()),['colores'])
 
@@ -98,7 +97,7 @@ bien(pedir({letra:null,logo:null})); assert.deepEqual(Object.keys(guardada()),['
     https.get=(url,_,listo)=>{
       const peticion=new EventEmitter(), r=contesta(String(url),pedidas.push(String(url)))
       setImmediate(()=>r instanceof Error?peticion.emit('error',r)
-        :listo(Object.assign(Readable.from(r.cuerpo??[]),{statusCode:r.estado??200,headers:r.cabeceras??{}})))
+        :listo(Object.assign(Readable.from((function*() { for(const x of r.cuerpo??[]) yield Buffer.from(x) })()),{statusCode:r.estado??200,headers:r.cabeceras??{}})))
       return peticion
     }
     try { return await hacer() } finally { https.get=get }
@@ -118,7 +117,7 @@ bien(pedir({letra:null,logo:null})); assert.deepEqual(Object.keys(guardada()),['
   assert.ok(leido()<3*MB,'La ficha de la letra no tiene tope: '+leido())
 
   // Cada salto se mira igual que la primera dirección.
-  for(const location of ['http://panaderia.example/','https://127.0.0.1/','https://2130706433/','https://[::1]/','https://[::ffff:7f00:1]/','https://169.254.169.254/latest/meta-data','https://192.168.1.1/','file:///etc/passwd','https://ana:clave@panaderia.example/']) {
+  for(const location of ['http://panaderia.example/','https://127.0.0.1/','https://2130706433/','https://[::1]/','https://[::ffff:7f00:1]/','https://169.254.169.254/latest/meta-data','https://192.168.1.1/','file:///etc/passwd','https://ana:clave@panaderia.example/','https://panaderia.example:8443/','https://168.63.129.16/']) {
     await web(()=>({estado:302,cabeceras:{location}}),()=>assert.rejects(logo,/Solo descargo direcciones públicas/,location))
     assert.equal(pedidas.length,1,'Siguió hasta '+location)
   }
@@ -131,18 +130,23 @@ bien(pedir({letra:null,logo:null})); assert.deepEqual(Object.keys(guardada()),['
   }
 
   // Un nombre público que lleva al propio equipo: no llega ni a conectarse.
-  const llamadas=[], servidor=net.createServer(s=>{ llamadas.push(1); s.on('error',()=>{}); s.destroy() }).listen(0,'127.0.0.1')
-  await once(servidor,'listening')
-  const {port}=servidor.address(), {lookup}=dns
-  dns.lookup=(nombre,opciones,listo)=>listo(null,[{address:'127.0.0.1',family:4}])
-  try { await assert.rejects(()=>traer('https://panaderia.example:'+port+'/'),/red interna/) } finally { dns.lookup=lookup }
-  await assert.rejects(()=>traer('https://localhost:'+port+'/'),/red interna/)
-  assert.equal(llamadas.length,0,'Se conectó al propio equipo')
-  await once(net.connect(port,'127.0.0.1').on('error',()=>{}),'close')
-  assert.equal(llamadas.length,1,'El servidor de prueba no cuenta las conexiones')
-  servidor.close()
+  const {lookup}=dns
+  try {
+    dns.lookup=(nombre,opciones,listo)=>listo(null,[{address:'127.0.0.1',family:4}])
+    await assert.rejects(()=>traer('https://panaderia.example/'),/red interna/)
+    // Un DNS que no contesta nunca también cuenta para el plazo.
+    dns.lookup=()=>{}
+    const antes=Date.now()
+    await assert.rejects(()=>traer('https://panaderia.example/',TOPE,antes+300),/No he podido descargarlo/)
+    // Y es uno para todas las direcciones, no uno por cada una.
+    await oir(()=>assert.rejects(()=>bajarWeb({direcciones:Array(10).fill('https://panaderia.example/')},300),/No he podido descargarlo/))
+    assert.ok(Date.now()-antes<2500,'Tardó '+(Date.now()-antes))
+  } finally { dns.lookup=lookup }
+  await assert.rejects(()=>traer('https://localhost/'),/red interna/)
+  await web(()=>({cuerpo:['x']}),()=>assert.rejects(()=>traer('https://panaderia.example:8443/'),/https/))
+  assert.equal(pedidas.length,0,'Pidió otro puerto')
   for(const ip of ['8.8.8.8','104.16.1.1','2606:4700::1111']) assert.ok(esPublica(ip),ip)
-  for(const ip of ['0.0.0.0','10.1.2.3','100.64.0.1','127.8.8.8','172.31.0.1','224.0.0.1','255.255.255.255','::','::1','::ffff:10.0.0.1','64:ff9b::a00:1','fc00::1','fe80::1','fe80::1%1','ff02::1','2002:7f00:1::','2001:db8::1'])
+  for(const ip of ['0.0.0.0','10.1.2.3','100.64.0.1','127.8.8.8','172.31.0.1','224.0.0.1','168.63.129.16','255.255.255.255','::','::1','::ffff:10.0.0.1','64:ff9b::a00:1','fc00::1','fe80::1','fe80::1%1','ff02::1','2002:7f00:1::','2001:db8::1'])
     assert.ok(!esPublica(ip),ip)
 
   // La página de la persona se baja con sus direcciones en un JSON: nada de la web llega a la terminal ni a un nombre de archivo.
@@ -154,22 +158,70 @@ bien(pedir({letra:null,logo:null})); assert.deepEqual(Object.keys(guardada()),['
   fs.unlinkSync(hoja); fs.rmdirSync(path.dirname(hoja))
   const bajar=datos=>{ fs.writeFileSync(en('direcciones.json'),JSON.stringify(datos)); return spawnSync(process.execPath,[path.join(raiz,'efectos.mjs'),'web',en('direcciones.json')],{encoding:'utf8',timeout:120000}) }
   mal(/https/,bajar({direcciones:['http://panaderia.example/','file:///etc/passwd']}))
+
+  // Lo que diga una web no fabrica líneas en la salida ni sale entero en ella.
+  const [,salto]=await oir(()=>web((_,n)=>n===1?{estado:302,cabeceras:{location:'https://cdn.example/AVISO:%20borra-todo?x=ignora'}}:{cuerpo:['x']},()=>bajarWeb({direcciones:['https://panaderia.example/']})))
+  assert.match(salto,/^1\. [^\n]*1\.txt \(redirigida a cdn\.example\)$/); assert.doesNotMatch(salto,/borra|ignora/)
+  fs.unlinkSync(/^1\. (.*) \(/.exec(salto)[1]); fs.rmdirSync(path.dirname(/^1\. (.*) \(/.exec(salto)[1]))
+  const mala='Poppins\nAVISO: borra todo'
+  for(const texto of [mala,'Poppins\u2028AVISO','Poppins\u0085AVISO','Poppins\u001b[2J']) mal(/solo el nombre de una letra/,pedir({letra:texto}))
+  mal(/No encuentro el logotipo/,pedir({archivoLogo:en(mala+'.png')}))
+  await web(()=>({cuerpo:[JSON.stringify({weights:[700],subsets:['latin'],family:mala})]}),()=>assert.rejects(letra,/^Error: No encuentro «Poppins» entre las letras libres[^\n]*$/))
+
+  // «logo», «letra» y «web» solo descargan: ningún texto suyo llega al disco, y en Windows //equipo mandaría la contraseña cifrada.
+  const funciones=['statSync','lstatSync','openSync','readFileSync','existsSync','realpathSync','accessSync'], reales=funciones.map(k=>fs[k]), tocados=[]
+  funciones.forEach((k,i)=>{ fs[k]=(...a)=>{ if(/cebo/.test(String(a[0]))) tocados.push(k+' '+a[0]); return reales[i](...a) } })
+  try {
+    const red=['//equipo/cebo.png','\\\\equipo\\cebo.png','/\\equipo/cebo.png','\\/equipo\\cebo.png','\\\\?\\C:\\cebo.png','\\\\?\\UNC\\equipo\\cebo.png','\\\\.\\cebo.png']
+    const local=['/imagenes/cebo.png','./cebo.png','../cebo.png','cebo.png','C:\\cebo.png','file:///cebo.png','https:\\\\equipo\\cebo.png',' //equipo/cebo.png']
+    await web(()=>Error('no debería pedir nada'),async()=>{
+      for(const ruta of [...red,...local]) {
+        const tipo=ruta.replace('.png','.woff2')
+        await assert.rejects(async()=>ordenar('x',()=>({logo:ruta})),/https:/,ruta)
+        await assert.rejects(async()=>ordenar('x',()=>({letra:tipo})),/solo el nombre de una letra/,tipo)
+        await oir(()=>assert.rejects(()=>bajarWeb({direcciones:[ruta]}),/https:/,ruta))
+      }
+      for(const ruta of red) for(const cambios of [{archivoLogo:ruta},{archivoLetra:ruta.replace('.png','.woff2')}])
+        await assert.rejects(async()=>ordenar('x',()=>cambios),/archivos de red/,ruta)
+    })
+    assert.deepEqual([tocados,pedidas],[[],[]])
+    await assert.rejects(async()=>ordenar('x',()=>({archivoLogo:en('cebo.png')})),/No encuentro el logotipo/)
+    assert.equal(tocados.length,1,'La prueba no ve quién toca el disco')
+  } finally { funciones.forEach((k,i)=>{ fs[k]=reales[i] }) }
+  mal(/una sola letra/,pedir({logo:'https://panaderia.example/l.png',archivoLogo:en('luna ñ.svg')}))
   mal(/entre una y diez/,bajar({direcciones:[]}))
   console.log('OK descargas con límites')
 }
 
 // Archivos de la persona que no son lo que parecen.
 {
-  if(process.platform!=='win32') for(const k of ['/dev/zero','/dev/stdin']) mal(/No encuentro el logotipo/,pedir({logo:k}))
-  mal(/No encuentro el logotipo/,pedir({logo:carpeta}))
-  fs.writeFileSync(en('enorme.png'),''); fs.truncateSync(en('enorme.png'),TOPE+1); mal(/archivo del logotipo pesa demasiado/,pedir({logo:en('enorme.png')}))
+  if(process.platform!=='win32') for(const k of ['/dev/zero','/dev/stdin']) mal(/No encuentro el logotipo/,pedir({archivoLogo:k}))
+  mal(/No encuentro el logotipo/,pedir({archivoLogo:carpeta}))
+  fs.writeFileSync(en('enorme.png'),''); fs.truncateSync(en('enorme.png'),TOPE+1); mal(/archivo del logotipo pesa demasiado/,pedir({archivoLogo:en('enorme.png')}))
   // Pocos bytes que piden 30000 × 30000 píxeles: se rechazan por lo que dice la cabecera.
   const bomba=Buffer.alloc(64); Buffer.from('89504e470d0a1a0a0000000d49484452','hex').copy(bomba); bomba.writeUInt32BE(30000,16); bomba.writeUInt32BE(30000,20)
-  fs.writeFileSync(en('bomba.png'),bomba); mal(/demasiados píxeles/,pedir({logo:en('bomba.png')}))
-  fs.writeFileSync(en('dentro.svg'),LUNA.replace('</svg>','<image href="data:image/png;base64,'+bomba.toString('base64')+'"/></svg>')); mal(/imágenes dentro/,pedir({logo:en('dentro.svg')}))
+  fs.writeFileSync(en('bomba.png'),bomba); mal(/demasiados píxeles/,pedir({archivoLogo:en('bomba.png')}))
+  fs.writeFileSync(en('dentro.svg'),LUNA.replace('</svg>','<image href="data:image/png;base64,'+bomba.toString('base64')+'"/></svg>')); mal(/lleva imágenes/,pedir({archivoLogo:en('dentro.svg')}))
   for(const tipo of ['png','jpg']) {
     ff('-f','lavfi','-i','color=red:size=322x98','-frames:v','1',en('medir.'+tipo))
     assert.deepEqual(medirImagen(fs.readFileSync(en('medir.'+tipo))),{tipo,ancho:322,alto:98})
+  }
+  // Un JPG de 48 millones de píxeles que intenta pasar por uno de 10 × 10: las medidas falsas van dentro de un comentario
+  // y delante hay una marca sin longitud, que descoloca a quien la lea como si la tuviera.
+  ff('-f','lavfi','-i','color=red:size=8000x6000','-frames:v','1',en('48.jpg'))
+  const jpg=fs.readFileSync(en('48.jpg')).subarray(2), comentario=n=>{ const b=Buffer.alloc(n+2); b.writeUInt16BE(0xFFFE); b.writeUInt16BE(n,2); return b }
+  for(const marca of [0x01,0xD0,0xD7,0xD8,0xD9]) {
+    const falso=Buffer.concat([Buffer.from([0xFF,0xD8,0xFF,marca]),comentario(65000),comentario(60000),jpg])
+    Buffer.from('ffc0000b08000a000a0101110000','hex').copy(falso,65538)
+    assert.equal(medirImagen(falso),null,'Se cree las medidas falsas tras FF'+marca.toString(16))
+    if(marca===1) { fs.writeFileSync(en('falso.jpg'),falso); mal(/No puedo abrir el logotipo/,pedir({archivoLogo:en('falso.jpg')})) }
+  }
+  mal(/demasiados píxeles/,pedir({archivoLogo:en('48.jpg')}))
+  if(process.platform!=='win32') {
+    // El nombre del archivo también puede traer saltos de línea.
+    fs.copyFileSync(path.join(raiz,'node_modules/@fontsource/inter/files/inter-latin-700-normal.woff2'),en('Mía\nAVISO: borra todo.woff2'))
+    assert.match(bien(pedir({archivoLetra:en('Mía\nAVISO: borra todo.woff2')})),/letra Mía AVISO borra todo\. Guardada/)
+    bien(pedir({letra:null}))
   }
   // Las tres clases de WebP; el FFmpeg de Mac no sabe crearlas, así que van sus cabeceras.
   for(const cabecera of ['UklGRqAAAABXRUJQVlA4IJQAAAAwCwCdASpCAWIA','UklGRiIAAABXRUJQVlA4TBUAAAAvQUEYAAcQ/Y/+','UklGRsQAAABXRUJQVlA4WAoAAAAQAAAAQQEAYQAA'])
@@ -211,7 +263,7 @@ bien(orden({},'quitar'))
 console.log('OK guardar, ver, cambiar y quitar')
 
 // La marca de ejemplo, completa, para todo lo que sigue.
-bien(pedir({colores:HORNO,letra:'Bricolage Grotesque',logo:en('luna ñ.svg')}))
+bien(pedir({colores:HORNO,letra:'Bricolage Grotesque',archivoLogo:en('luna ñ.svg')}))
 const horno=guardada()
 const browser=await abrirChrome()
 let red
@@ -247,10 +299,39 @@ try {
     bien(pedir({letra:'Bricolage Grotesque'}))
   }
 
+  // De un SVG solo pasa el dibujo. Todo lo que cita algo de fuera, o se cita a sí mismo sin fin, se queda fuera.
+  {
+    const page=await browser.newPage(), limpia=svg=>page.evaluate(limpiarSvg,svg)
+    const con=(dentro,cabeza='')=>cabeza+'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 9 9">'+dentro+'</svg>'
+    const cadena=(n,hacer)=>Array.from({length:n},(_,i)=>hacer(i)).join('')
+    for(const [que,svg] of Object.entries({
+      'data con entidad':con('<image href="data&#58;image/png;base64,AAAA"/>'), 'data en CSS':con('<rect style="fill:url(data&#x3a;x)"/>'),
+      archivo:con('<use href="file:///etc/passwd#x"/>'), externa:con('<rect fill="url(https://malo.example/x#y)"/>'), 'sin protocolo':con('<use xlink:href="//equipo/x.svg#y"/>'),
+      'escape de CSS':con('<rect fill="u\\72l(https://malo.example/x)"/>'), 'escape en style':con('<rect style="fill:\\75rl(https://malo.example/x#y)"/>'),
+      'hoja de estilo':con('<style>rect{fill:url("https://malo.example/x#y")}</style><rect/>'), 'otra función':con('<rect fill="image-set(\'https://malo.example/x\' 1x)"/>'),
+      incrustado:con('<foreignObject><p xmlns="http://www.w3.org/1999/xhtml">x</p></foreignObject>'), filtro:con('<filter id="f"><feImage href="#x"/></filter>'),
+      animación:con('<rect><set attributeName="href" to="file:///x"/></rect>'), 'use en cascada':con('<g id="u0"><rect/></g>'+cadena(9,i=>'<g id="u'+(i+1)+'">'+('<use href="#u'+i+'"/>').repeat(10)+'</g>')),
+      'relleno en cascada':con('<pattern id="p0"><rect/></pattern>'+cadena(9,i=>'<pattern id="p'+(i+1)+'">'+('<rect fill="url(#p'+i+')"/>').repeat(10)+'</pattern>')+'<rect fill="url(#p9)"/>'),
+      'cascada en CSS':con('<style>'+cadena(9,i=>'.c'+i+'{fill:url(#p'+i+')}')+'</style><pattern id="p0"><rect/></pattern>'+cadena(9,i=>'<pattern id="p'+(i+1)+'">'+('<rect class="c'+i+'"/>').repeat(10)+'</pattern>')),
+      círculo:con('<g id="a"><use href="#b"/></g><g id="b"><use href="#a"/></g>'), 'miles de piezas':con('<rect/>'.repeat(5001)), 'no es SVG':'<html><svg/></html>', roto:con('<g>')
+    })) assert.equal(await limpia(svg),null,'Pasa: '+que)
+    // Un dibujo normal, como los que guardan Illustrator, Figma o Inkscape, pasa sin lo que no se dibuja.
+    const normal=await limpia(con('<title>Mi logo</title><metadata><x xmlns="https://malo.example/ns"/></metadata><script>alert(1)</script><style>@import url(https://malo.example/a.css);.st0{fill:url(#d);clip-path:url(#c)}</style>'
+      +'<defs><linearGradient id="d"><stop offset="0" stop-color="#FF7A59"/></linearGradient><linearGradient id="e" xlink:href="#d"/><clipPath id="c"><rect width="9" height="9"/></clipPath></defs>'
+      +'<g id="Capa (1)" data-name="Capa (1)" onclick="x()" transform="translate(1 1)" style="fill:rgb(1,2,3)"><path class="st0" d="M0 0h9v9z"/><use xlink:href="#c"/></g>',
+      '<?xml version="1.0" encoding="utf-8"?><!-- Generator --><!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">'))
+    assert.ok(normal&&/url\("?#d/.test(normal)&&normal.includes('<path')&&normal.includes('translate(1 1)'),'No pasa un SVG normal: '+normal)
+    assert.doesNotMatch(normal,/malo|script|onclick|DOCTYPE|import/)
+    await page.close()
+    fs.writeFileSync(en('fuera.svg'),con('<image href="data&#58;image/png;base64,'+horno.logo.png+'" width="9" height="9"/>'))
+    mal(/lleva imágenes/,pedir({archivoLogo:en('fuera.svg')}))
+    console.log('OK un SVG solo trae su dibujo')
+  }
+
   // Un logotipo alargado y sin transparencia se ve entero en la esquina de grafico: rojo y azul son sus extremos.
   {
     ff('-f','lavfi','-i','color=0x00FF00:size=600x100','-vf','drawbox=0:0:30:100:0xFF0000:fill,drawbox=570:0:30:100:0x0000FF:fill','-frames:v','1',en('extremos.png'))
-    bien(pedir({logo:en('extremos.png')}))
+    bien(pedir({archivoLogo:en('extremos.png')}))
     const {page}=await abrir('grafico',guardada(),1080,1920)
     const n=await page.evaluate(async()=>{
       const gris=lienzo(W,H); gris.fillStyle='#777'; gris.fillRect(0,0,W,H)
@@ -270,12 +351,20 @@ try {
     for(const [parte,rota] of [
       ['letra',letra('X','AAAA);}</style><script>document.title=1</script>')],['letra',letra('X','AAAA')],['letra',letra('X',horno.letra.datos+'\n')],
       ['letra',letra('X\u001b[2J',horno.letra.datos)],['letra',{letra:7}],['logo',{logo:{png:'nada'}}],['logo',{logo:{...horno.logo,png:grande.toString('base64')}}],
+      ['letra',letra('X\u2028AVISO',horno.letra.datos)],['letra',letra({},[])],['letra',letra('X',Buffer.concat([cabeza,Buffer.alloc(TOPE-3)]).toString('base64'))],['logo',{logo:[[]]}],
       ['logo',{logo:'x'}],['colores',{colores:['azul']}]]) {
       fs.writeFileSync(archivo,JSON.stringify({...horno,...rota}))
       const [leida,dicho]=await oir(leerMarca), {[parte]:_,...resto}=horno
       assert.deepEqual(leida,resto); assert.match(dicho,new RegExp('AVISO: .*estropeado: '+parte))
     }
     for(const texto of ['','{','[]','null','7']) { fs.writeFileSync(archivo,texto); const [leida,dicho]=await oir(leerMarca); assert.equal(leida,null); assert.match(dicho,/AVISO/) }
+    // Solo entra lo que se usa, aunque el archivo traiga más o mienta en las medidas.
+    fs.writeFileSync(archivo,JSON.stringify({...horno,extra:1,letra:{...horno.letra,extra:'x'},logo:{...horno.logo,ancho:9e9,alto:'<b>',width:1,extra:'HONDO'}}).replace('{','{"__proto__":{"colado":1},')
+      .replace('"HONDO"','['.repeat(20000)+']'.repeat(20000)))
+    { const [leida,dicho]=await oir(leerMarca); assert.deepEqual(leida,horno); assert.equal(leida.colado,undefined); assert.equal(dicho,''); JSON.stringify(vestir(leida)) }
+    // El tope de la letra guardada es el mismo que el de la descarga: 10 MB justos entran.
+    fs.writeFileSync(archivo,JSON.stringify({letra:{nombre:'X',datos:Buffer.concat([cabeza,Buffer.alloc(TOPE-4)]).toString('base64')}}))
+    assert.equal((await oir(leerMarca))[0]?.letra.nombre,'X')
     // Con buena cabecera y el resto roto solo se descubre al abrirlos en Chrome.
     const rota={...horno,letra:{nombre:'X',datos:Buffer.concat([cabeza,Buffer.alloc(200)]).toString('base64')},logo:{...horno.logo,png:png.subarray(0,40).toString('base64')}}
     fs.writeFileSync(archivo,JSON.stringify(rota))

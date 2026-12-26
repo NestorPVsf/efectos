@@ -2,7 +2,7 @@ import {randomBytes} from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import {leerArchivo,medirImagen,TOPE,traer} from './descargas.mjs'
+import {leerArchivo,limpiarSvg,medirImagen,TOPE,traer} from './descargas.mjs'
 import {abrirChrome,Aviso} from './motor.mjs'
 
 // La marca vive en la carpeta del usuario, fuera de la skill: actualizarla o reinstalarla no la toca.
@@ -60,13 +60,23 @@ function avisos(colores) {
 
 const esColor=c=>typeof c==='string'&&/^#[\da-f]{6}$/i.test(c)
 const esTexto=t=>typeof t==='string'&&t
-const esNombre=t=>typeof t==='string'&&/^[^\p{C}]{1,80}$/u.test(t)
+// Solo letras, números y poco más: el nombre se imprime y lo lee Claude.
+const esNombre=t=>typeof t==='string'&&/^[\p{L}\p{N}][\p{L}\p{N} &'+-]{0,59}$/u.test(t)
 // Base64 estricto: lo guardado puede venir de un archivo tocado a mano y acaba dentro de una página.
-const deBase64=t=>typeof t==='string'&&t.length<=TOPE*1.4&&t.length%4===0&&/^[A-Za-z\d+/]+={0,2}$/.test(t)?Buffer.from(t,'base64'):Buffer.alloc(0)
-const VALE={
-  colores:c=>Array.isArray(c)&&c.length>0&&c.length<4&&c.every(esColor),
-  letra:l=>esNombre(l.nombre)&&/^(774f4632|774f4646|4f54544f|00010000|74727565)/.test(deBase64(l.datos).toString('hex',0,4)),
-  logo:l=>{ const i=medirImagen(deBase64(l.png)); return i?.tipo==='png'&&i.ancho>0&&i.alto>0&&i.ancho<=512&&i.alto<=512 }
+function deBase64(t) {
+  if(typeof t!=='string'||t.length>Math.ceil(TOPE/3)*4) throw Error('no es base64')
+  const datos=Buffer.from(t,'base64')
+  if(datos.length>TOPE||datos.toString('base64')!==t) throw Error('no es base64')
+  return datos
+}
+// Copia solo lo que se usa, ya comprobado; si no vale, null.
+const SANA={
+  colores:c=>Array.isArray(c)&&c.length>0&&c.length<4&&c.every(esColor)?c.map(x=>x.toUpperCase()):null,
+  letra:({nombre,datos})=>esNombre(nombre)&&/^(774f4632|774f4646|4f54544f|00010000|74727565)/.test(deBase64(datos).toString('hex',0,4))?{nombre,datos}:null,
+  logo:({png,lleno,claro})=>{
+    const {tipo,ancho,alto}=medirImagen(deBase64(png))
+    return tipo==='png'&&ancho<=512&&alto<=512?{png,ancho,alto,lleno:lleno===true,claro:claro===true}:null
+  }
 }
 
 /** La marca guardada, o null. Lo que esté estropeado se deja fuera con un aviso: nunca impide hacer el vídeo. */
@@ -77,12 +87,16 @@ export function leerMarca() {
     if(!datos) return null
     m=JSON.parse(datos)
   } catch {}
+  if(!m||typeof m!=='object'||Array.isArray(m)) {
+    console.log('AVISO: no puedo leer tu marca guardada. El vídeo sale de serie; vuelve a guardarla.')
+    return null
+  }
   const sana={}, rotas=[]
-  if(m&&typeof m==='object'&&!Array.isArray(m)) {
-    for(const [k,vale] of Object.entries(VALE)) if(m[k]!=null) { if(vale(m[k])) sana[k]=m[k]; else rotas.push(k) }
-  } else rotas.push('nada')
-  if(rotas.length) console.log('AVISO: '+(m?'en tu marca guardada está estropeado: '+rotas.join(', ')+'. Eso':'no puedo leer tu marca guardada. El vídeo')
-    +' sale de serie; vuelve a guardarla.')
+  for(const [k,copiar] of Object.entries(SANA)) if(m[k]!=null) {
+    try { sana[k]=copiar(m[k]) } catch {}
+    if(!sana[k]) { delete sana[k]; rotas.push(k) }
+  }
+  if(rotas.length) console.log('AVISO: en tu marca guardada está estropeado: '+rotas.join(', ')+'. Eso sale de serie; vuelve a guardarlo.')
   return Object.keys(sana).length?sana:null
 }
 export const describir=m=>[m.colores&&'colores '+m.colores.join(', '),m.letra&&'letra '+m.letra.nombre,m.logo&&'logotipo'].filter(Boolean).join(' · ')
@@ -93,40 +107,50 @@ export function vestir(marca,color) {
   return {...colores&&paleta(colores),logo:marca.logo,letra:!!marca.letra}
 }
 
-async function bytes(origen,que) {
-  const datos=/^[a-z][a-z\d+.-]+:\/\//i.test(origen)?(await traer(origen))?.datos:leerArchivo(path.resolve(origen),TOPE,('El archivo de '+que).replace('de el ','del '))
-  if(!datos?.length) throw new Aviso('No encuentro '+que+' en «'+origen+'»: comprueba la ruta.')
+// Un archivo que da la persona. Nunca llega aquí nada escrito en una web: eso solo se descarga.
+function suyo(ruta,que) {
+  // En Windows, abrir \\equipo\carpeta manda la contraseña cifrada de la persona a ese equipo.
+  if([ruta,path.resolve(ruta)].some(r=>/^\s*[\\/]{2}/.test(r))) throw new Aviso('No abro archivos de red: copia '+que+' a tu equipo y repite.')
+  const datos=leerArchivo(ruta,TOPE,('El archivo de '+que).replace('de el ','del '))
+  if(!datos?.length) throw new Aviso('No encuentro '+que+' en «'+ruta+'»: comprueba la ruta.')
   return datos
 }
 
-// Se miden antes de abrirse: un archivo de pocos KB puede ocupar gigas al descomprimirse.
+// Se mide antes de abrirse: un archivo de pocos KB puede ocupar gigas al descomprimirse. Devuelve el texto si es un SVG.
 const PIXELES=40e6
 function revisarLogo(datos) {
-  if(/<svg[\s>]/i.test(datos.toString('utf8',0,4096))) {
-    if(datos.length>1024*1024||/<!ENTITY|\bdata:|<([\w.-]+:)?(feImage|foreignObject)\b/i.test(datos.toString('utf8')))
-      throw new Aviso('Ese SVG es muy grande o lleva imágenes dentro: guarda el logotipo como PNG y repite.')
-    return true
-  }
   const i=medirImagen(datos)
-  if(!i) throw new Aviso('No puedo abrir el logotipo: guárdalo como PNG, JPG, WebP o SVG y repite.')
-  if(i.ancho*i.alto>PIXELES) throw new Aviso('El logotipo tiene demasiados píxeles ('+i.ancho+' × '+i.alto+'): usa uno más pequeño.')
-  return false
+  if(i&&i.ancho*i.alto>PIXELES) throw new Aviso('El logotipo tiene demasiados píxeles ('+i.ancho+' × '+i.alto+'): usa uno más pequeño.')
+  if(i) return null
+  let texto=''
+  try { texto=new TextDecoder('utf-8',{fatal:true}).decode(datos) } catch {}
+  if(!/<svg[\s>]/i.test(texto)) throw new Aviso('No puedo abrir el logotipo: guárdalo como PNG, JPG, WebP o SVG y repite.')
+  if(datos.length>1024*1024||/<!ENTITY/i.test(texto)) throw new Aviso(SVG_NO)
+  return texto
 }
+const SVG_NO='Ese SVG es muy complicado o lleva imágenes, filtros o enlaces: guarda el logotipo como PNG y repite.'
 
-// Un archivo de la persona o el nombre de una letra libre (Google Fonts), que se descarga una vez.
+// El nombre de una letra libre (Google Fonts), que se descarga una vez.
 async function buscarLetra(valor) {
-  valor=valor.trim()
-  if(/\.(ttf|otf|woff2?)$/i.test(valor)) return {nombre:path.parse(valor).name.replace(/\p{C}/gu,'').slice(0,80)||'propia',datos:await bytes(valor,'la letra')}
-  if(/[\\/]|\.\w+$/.test(valor)) throw new Aviso('La letra tiene que ser un archivo TTF, OTF o WOFF, o el nombre de una letra de Google Fonts.')
+  valor=valor.trim().normalize()
+  if(!esNombre(valor)) throw new Aviso('En «letra» escribe solo el nombre de una letra de Google Fonts. Si la persona te ha dado el archivo, usa «archivoLetra».')
   const id=valor.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/[^a-z\d]+/g,'-').replace(/^-|-$/g,'')
   const sitio='https://cdn.jsdelivr.net/npm/@fontsource/'+id
   const ficha=id&&await traer(sitio+'/metadata.json',1024*1024)
-  let weights, subsets, family
-  try { ({weights,subsets,family}=JSON.parse(ficha.datos)) } catch {}
-  if(!subsets?.includes?.('latin')||!weights?.every?.(Number.isInteger)||!esNombre(family))
-    throw new Aviso('No encuentro «'+valor+'» entre las letras libres: usa el archivo de la letra o el nombre de una parecida de Google Fonts.')
-  const peso=weights.find(p=>p>=700)??weights.at(-1)
-  return {nombre:family,datos:await bytes(sitio+'/files/'+id+'-latin-'+peso+'-normal.woff2','la letra')}
+  let datos, family
+  try {
+    let weights, subsets
+    ({weights,subsets,family}=JSON.parse(ficha.datos))
+    const peso=weights.find(p=>p>=700)??weights.at(-1)
+    if(subsets.includes('latin')&&Number.isInteger(peso)&&esNombre(family)) datos=(await traer(sitio+'/files/'+id+'-latin-'+peso+'-normal.woff2')).datos
+  } catch(e) { if(e instanceof Aviso) throw e }
+  if(!datos?.length) throw new Aviso('No encuentro «'+valor+'» entre las letras libres: pide a la persona el archivo o usa el nombre de una parecida de Google Fonts.')
+  return {nombre:family,datos}
+}
+function letraSuya(ruta) {
+  if(!/\.(ttf|otf|woff2?)$/i.test(ruta)) throw new Aviso('La letra tiene que ser un archivo TTF, OTF o WOFF.')
+  const nombre=path.parse(ruta).name.normalize().replace(/[^\p{L}\p{N}]+/gu,' ').trim().slice(0,60)
+  return {nombre:nombre||'propia',datos:suyo(ruta,'la letra')}
 }
 
 // Corre en Chrome. Si la letra no se abre devuelve null; si se abre, los signos del español que le faltan.
@@ -141,9 +165,11 @@ async function probarLetra(datos) {
 }
 
 // Corre en Chrome. Deja el logotipo en un PNG sin márgenes y saca sus colores principales.
-async function abrirLogo(datos,svg) {
+async function abrirLogo(src,svg,pixeles) {
   const im=new Image()
-  im.src='data:image/'+(svg?'svg+xml':'png')+';base64,'+datos
+  // Al cargar ya se sabe lo que mide para Chrome, antes de descomprimirla entera.
+  try { await new Promise((bien,mal)=>{ im.onload=bien; im.onerror=mal; im.src=src }) } catch { return null }
+  if(!svg&&im.naturalWidth*im.naturalHeight>pixeles) return null
   try { await im.decode() } catch { return null }
   const lienzo=(w,h)=>{ const k=document.createElement('canvas'); k.width=w; k.height=h; return k.getContext('2d',{willReadFrequently:true}) }
   const [W,H]=[im.naturalWidth||300,im.naturalHeight||300], k=512/Math.max(W,H)*(svg?1:Math.min(1,Math.max(W,H)/512))
@@ -203,17 +229,29 @@ function ver(marca=leerMarca()) {
   console.log(marca?'Tu marca: '+describir(marca)+'. Guardada en '+archivo():'No hay ninguna marca guardada: los efectos salen con sus colores y letra de serie.')
 }
 
+// Lo que tarda demasiado o falla al abrirse no se usa. El navegador se cierra después, con lo que quede a medias.
+async function enPlazo(tarea) {
+  let reloj
+  try { return await Promise.race([tarea,new Promise(bien=>{ reloj=setTimeout(bien,20000) })]) } catch { return null } finally { clearTimeout(reloj) }
+}
+
 // Solo cambia lo que viene en cambios; null quita esa parte.
 async function guardar(cambios) {
-  if(!cambios||typeof cambios!=='object'||Array.isArray(cambios)||!Object.keys(cambios).length||Object.keys(cambios).some(k=>!['colores','letra','logo'].includes(k)))
-    throw new Aviso('En la marca puedes poner «colores», «letra» y «logo».')
-  const {colores,letra,logo}=cambios, marca={...leerMarca()}
+  if(!cambios||typeof cambios!=='object'||Array.isArray(cambios)||!Object.keys(cambios).length||Object.keys(cambios).some(k=>!['colores','letra','logo','archivoLetra','archivoLogo'].includes(k)))
+    throw new Aviso('En la marca puedes poner «colores», «letra» y «logo», o «archivoLetra» y «archivoLogo» con archivos de la persona.')
+  const {colores,letra,logo,archivoLetra,archivoLogo}=cambios, marca={...leerMarca()}
   if(colores!=null&&!(Array.isArray(colores)&&colores.length>0&&colores.length<4&&colores.every(esColor)))
     throw new Aviso('En «colores» escribe de uno a tres colores como #RRGGBB, por ejemplo ["#0F5C4A","#FF7A59"].')
-  for(const [k,v] of Object.entries({letra,logo})) if(v!=null&&!esTexto(v)) throw new Aviso('En «'+k+'» escribe una ruta o un nombre entre comillas.')
+  for(const [k,v] of Object.entries({letra,logo})) if(v!=null&&!esTexto(v)) throw new Aviso('En «'+k+'» escribe un texto entre comillas.')
+  for(const [k,v] of Object.entries({archivoLetra,archivoLogo})) if(v!==undefined&&!esTexto(v)) throw new Aviso('En «'+k+'» escribe la ruta del archivo entre comillas.')
+  if(letra&&archivoLetra||logo&&archivoLogo) throw new Aviso('Elige una sola letra y un solo logotipo: o el archivo de la persona o lo de internet.')
+  if(logo&&!/^https:\/\//i.test(logo)) throw new Aviso('En «logo» escribe la dirección completa, que empiece por https://. Si la persona te ha dado el archivo, usa «archivoLogo».')
   for(const k of Object.keys(cambios)) if(cambios[k]===null) delete marca[k]
   if(colores) marca.colores=[...new Set(colores.map(c=>c.toUpperCase()))]
-  const nueva=letra&&await buscarLetra(letra), dibujo=logo&&await bytes(logo,'el logotipo'), svg=dibujo&&revisarLogo(dibujo)
+  const nueva=archivoLetra?letraSuya(archivoLetra):letra&&await buscarLetra(letra)
+  const dibujo=archivoLogo?suyo(archivoLogo,'el logotipo'):logo&&(await traer(logo))?.datos
+  if(logo&&!dibujo?.length) throw new Aviso('En esa dirección no hay ningún logotipo: usa otra.')
+  const svg=dibujo&&revisarLogo(dibujo)
   if(nueva||dibujo) {
     const browser=await abrirChrome()
     try {
@@ -225,7 +263,13 @@ async function guardar(cambios) {
         marca.letra={nombre:nueva.nombre,datos}
       }
       if(dibujo) {
-        const r=await page.evaluate(abrirLogo,dibujo.toString('base64'),svg).catch(()=>null)
+        let src='data:image/png;base64,'+dibujo.toString('base64')
+        if(svg) {
+          const limpio=await enPlazo(page.evaluate(limpiarSvg,svg))
+          if(!limpio) throw new Aviso(SVG_NO)
+          src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(limpio)
+        }
+        const r=await enPlazo(page.evaluate(abrirLogo,src,!!svg,PIXELES))
         if(!r) throw new Aviso('No puedo abrir el logotipo: guárdalo como PNG, JPG, WebP o SVG y repite.')
         const {colores:suyos,...imagen}=r
         marca.logo=imagen

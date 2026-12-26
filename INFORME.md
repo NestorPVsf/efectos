@@ -100,9 +100,11 @@ Una letra se busca en [Fontsource](https://fontsource.org), que reparte letras l
 
 Lo que llega de fuera tiene límites, y cada uno tiene su prueba en `pruebas/marca.mjs`:
 
-- Solo se descarga por https y de direcciones públicas. Se mira la dirección real a la que se conecta, también en cada redirección. La página de la persona se baja con `efectos.mjs web`, que lee las direcciones de un JSON, así que nada escrito en una web pasa por la terminal.
-- La descarga se corta en cuanto pasa de 10 MB (5 MB por archivo en `efectos.mjs web`). Un logotipo de más de 40 millones de píxeles se rechaza antes de abrirlo. No se admiten SVG con imágenes dentro.
+- Solo se descarga por https, por el puerto normal y de direcciones públicas. Se mira la dirección real a la que se conecta, también en cada redirección. Hay un plazo de 30 segundos (60 para toda una web), que también corta un DNS que no contesta.
+- `logo` solo admite direcciones https y `letra` solo un nombre. Los archivos de la persona van aparte, en `archivoLogo` y `archivoLetra`, y no se abren rutas de red como `\\equipo\carpeta`: en Windows, abrirlas manda la contraseña cifrada de la persona a ese equipo. La página de la persona se baja con `efectos.mjs web`, que lee las direcciones de un JSON, así que nada escrito en una web pasa por la terminal.
+- La descarga se corta en cuanto pasa de 10 MB (5 MB por archivo en `efectos.mjs web`). Un logotipo de más de 40 millones de píxeles se rechaza antes de abrirlo. De un SVG solo se dibujan las formas de una lista; si lleva imágenes, filtros, animaciones o cita algo de fuera, se rechaza y se pide un PNG.
 - Si `.efectos` o `marca.json` son enlaces a otro sitio, no se escribe ni se borra nada.
+- Los nombres que se imprimen solo llevan letras, números y algún signo, y de una redirección solo sale el dominio: una web no puede fabricar líneas en lo que lee Claude.
 - Si la letra, el logotipo o los colores guardados están estropeados, esa parte sale de serie y el script lo avisa.
 
 ## Inventario de la entrega
