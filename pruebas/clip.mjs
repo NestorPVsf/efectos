@@ -3,7 +3,7 @@ import path from 'node:path'
 import {abrirChrome,codificar,ff} from '../motor.mjs'
 
 // Ilustración original. El movimiento de cabeza permite comprobar la congelación.
-function dibujar(W,H,t) {
+export function dibujar(W,H,t) {
   const canvas=document.createElement('canvas')
   canvas.width=W;canvas.height=H
   const c=canvas.getContext('2d')
