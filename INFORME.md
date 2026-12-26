@@ -90,7 +90,7 @@ Se probó en Linux y en Windows con DirectML, con clips de 3 s. detras solo qued
 
 La marca se guarda en `.efectos/marca.json`, en la carpeta del usuario. Lleva dentro la letra y el logotipo, así que no depende de otros archivos ni de internet después de guardarla.
 
-- Sin marca, los 14 efectos dan la misma imagen, byte a byte, que la versión anterior: se comparó un fotograma de cada uno en Linux.
+- Sin marca, los 14 efectos dan la misma imagen, byte a byte, que la versión anterior: se compararon cinco fotogramas de cada uno, en vertical y en horizontal, en Linux.
 - El color principal sale tal cual sobre el vídeo. Encima de un panel, un color que no llega a un contraste de 3,5 a 1 se aclara sin cambiar de tono, contando con el peor caso, un vídeo blanco detrás.
 - En detras se mide el fondo detrás de cada letra. Si más de una quinta parte de una letra no llega a 3 a 1, el texto pasa a la versión clara del color o lleva un borde.
 - `node pruebas/marca.mjs` prueba 648 combinaciones de uno a tres colores. Después dibuja los 14 efectos con cinco marcas extremas (casi negro, blanco, rojo, verde con coral y amarillo con gris) sobre fondos blanco, negro, gris y del mismo color de la marca, y mide en los píxeles el contraste de 2220 textos. También guarda, cambia y quita la marca, y descarga una letra de Google Fonts por su nombre.
