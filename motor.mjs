@@ -44,7 +44,7 @@ const HDR = ['arib-std-b67','smpte2084']
 // Solo contenedores de vídeo. Una lista ffconcat o HLS con nombre .mp4 haría leer otros archivos.
 const SOLO_VIDEO = ['-protocol_whitelist','file,pipe','-format_whitelist','mov,matroska,avi,mpegts,mpeg,flv,asf,ogg,gif']
 
-function esFoto(clip) {
+export function esFoto(clip) {
   const b=Buffer.alloc(12), f=fs.openSync(clip,'r')
   try { fs.readSync(f,b,0,12,0) } finally { fs.closeSync(f) }
   const hex=b.toString('hex')

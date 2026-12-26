@@ -40,7 +40,7 @@ function glass(x,y,w,h){
 }
 const avisos=new Set()
 // Un texto largo se hace más pequeño, nunca se aplasta.
-function txt(str,x,y,size,color=cream,max=930,align='center',face='Any'){
+function txt(str,x,y,size,color=cream,max=930,align='center',face='Any',contorno=0){
  const font=n=>(face==='Any'?900:700)+' '+n+'px '+face
  c.font=font(size)
  const ancho=c.measureText(str).width
@@ -49,6 +49,10 @@ function txt(str,x,y,size,color=cream,max=930,align='center',face='Any'){
   if(ancho>max*1.6) avisos.add('«'+str+'» queda muy pequeño: usa un texto más corto.')
  }
  c.textAlign=align;c.textBaseline='middle'
+ if(contorno){
+  c.save();c.lineJoin='round';c.lineWidth=contorno;c.strokeStyle=ink
+  c.strokeText(str,x,y,max);c.restore()
+ }
  c.fillStyle=color;c.fillText(str,x,y,max)
 }
 function label(s,x,y,size=35,col=cream,w=800,align='center'){txt(s,x,y,size,col,w,align,'Inter')}
@@ -96,6 +100,8 @@ function componer(i,alfa){
    const image=mask.createImageData(w,h)
    for(let j=0;j<w*h;j++)image.data[4*j+3]=raw[j]
    mask.putImageData(image,0,0)
+   // Sin persona, el modelo deja como mucho manchas: menos del 0,5 % de la imagen.
+   if(!seVe){let n=0;for(let j=0;j<w*h;j++)n+=raw[j]>160;seVe=n>w*h*.005}
  }
  window.__player.seek(i/p.fps)
  paint(clock.t,i)
@@ -105,4 +111,5 @@ function componer(i,alfa){
  return mix.canvas.toDataURL('image/jpeg',.96).split(',')[1]
 }
 const clock={t:0}
+let seVe=false
 </script></body></html>

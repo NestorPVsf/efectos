@@ -10,7 +10,7 @@ import {Readable} from 'node:stream'
 import {spawnSync} from 'node:child_process'
 import {borrar} from '../borrar.mjs'
 import {bajarWeb,esPublica,leerArchivo,limpiarSvg,medirImagen,TOPE,traer} from '../descargas.mjs'
-import {alias,preparar,render} from '../efectos.mjs'
+import {alias,conRecorte,preparar,render} from '../efectos.mjs'
 import {contraste,leerMarca,ordenar,paleta,suelo,vestir} from '../marca.mjs'
 import {abrirChrome,ff,raiz} from '../motor.mjs'
 import {recortador} from '../recorte.mjs'
@@ -283,12 +283,13 @@ const browser=await abrirChrome()
 let red
 const ajustes=(efecto,marca)=>{
   const dir='efectos/'+(efecto==='seguir'?efecto:alias[efecto]), plantilla=JSON.parse(fs.readFileSync(path.join(raiz,dir,'params.json')))
-  return {dir,fotos:plantilla.fotos,p:{...plantilla,...marca?.colores&&{color:marca.colores[0]},entrada:0,duracion:3,fps:10,fotos:false,marca:marca?vestir(marca):undefined}}
+  if(efecto==='nota-de-voz') plantilla.onda=Array(36).fill(0)
+  return {dir,fotos:plantilla.fotos,temporizado:plantilla.duracion!==undefined,p:{...plantilla,...marca?.colores&&{color:marca.colores[0]},entrada:0,duracion:3,fps:10,fotos:false,marca:marca?vestir(marca):undefined}}
 }
 const abrir=async(efecto,marca,W,H)=>{
-  const {dir,fotos,p}=ajustes(efecto,marca), page=await preparar(browser,dir,p,W,H,3,null,marca?.letra?.datos)
+  const {dir,fotos,p,temporizado}=ajustes(efecto,marca), page=await preparar(browser,dir,p,W,H,3,null,marca?.letra?.datos)
   if(efecto==='detras'||efecto==='cifras') await page.addScriptTag({path:path.join(raiz,'texto.js')})
-  return {page,fotos}
+  return {page,fotos,temporizado}
 }
 try {
   // Lo que se mide y se dibuja es la letra de la marca; el signo que le falta sale de la de serie.
@@ -421,16 +422,17 @@ try {
   const marcas=[['#000022'],['#FFFFFF'],['#C8102E'],HORNO,['#FFF200','#808080']], flojos=[]
   let textos=0
   for(const colores of marcas) for(const efecto of Object.keys(alias)) {
-    const {page}=await abrir(efecto,{...horno,colores},360,640)
+    const {page,temporizado}=await abrir(efecto,{...horno,colores},360,640)
     // El último fondo es del color de la marca: el peor sitio para ponerlo detrás de alguien.
-    const r=await page.evaluate(async(efecto,colores)=>{
+    const r=await page.evaluate(async(efecto,colores,recorta,nuevo)=>{
       const salen=[], nada=new Uint8Array(w*h).toBase64(), junto=lienzo(W,H), molde=lienzo(W,H)
       for(let i=0;i<6;i++) photos.push(junto.canvas)
       const mira=()=>{ junto.drawImage(source,0,0); junto.drawImage(c.canvas,0,0); return junto.getImageData(0,0,W,H).data }
       const claridad=(d,j)=>[.2126,.7152,.0722].reduce((s,k,i)=>{ const v=d[4*j+i]/255; return s+k*(v<=.04045?v/12.92:((v+.055)/1.055)**2.4) },0)
       const pinta=c.fillText.bind(c)
       c.fillText=(...a)=>{
-        const lleno=c.globalAlpha>.95, antes=lleno&&mira()
+        // Los signos de codigo forman una textura, sin rótulos.
+        const lleno=efecto!=='codigo'&&c.globalAlpha>.95, antes=lleno&&mira()
         pinta(...a)
         if(!lleno) return
         const despues=mira(), v=[]
@@ -446,11 +448,15 @@ try {
         await cargar(liso.canvas.toDataURL('image/jpeg').split(',')[1],true)
         if(efecto==='detras') { plan=[]; fondos.push(mask.getImageData(0,0,w,h).data); colocarTexto(partir(p.palabra)[0],[nada]) }
         if(efecto==='cifras') colocarCifras([nada])
-        for(const cuadro of [13,28]) { const n=salen.length; componer(cuadro,['foco','detras','cifras','orbita'].includes(efecto)?nada:null); for(const s of salen.slice(n)) s.donde=color+' '+cuadro }
+        for(const cuadro of (nuevo?[8,13,16,20]:[13,28])) {
+          const n=salen.length
+          componer(cuadro,recorta?nada:null)
+          for(const s of salen.slice(n)) s.donde=color+' '+cuadro
+        }
       }
       return salen
-    },efecto,colores)
-    assert.ok(efecto==='foco'||r.length>4,'No midió ningún texto en '+efecto)
+    },efecto,colores,conRecorte.includes(efecto),temporizado)
+    assert.ok(['foco','clones','enfoque','tunel','soplar','codigo','boceto'].includes(efecto)||r.length>4,'No midió ningún texto en '+efecto)
     textos+=r.length
     for(const t of r) if(t.contraste<2.9) flojos.push(colores+' '+efecto+' «'+t.texto+'» '+t.contraste.toFixed(2)+' sobre '+t.donde)
     await page.close()

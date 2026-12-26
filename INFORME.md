@@ -1,5 +1,7 @@
 # Prueba en limpio · 25 de diciembre de 2026
 
+Lo primero que sigue es la prueba de los 14 efectos iniciales. Los 21 que se añadieron después están al final, en «Los 21 efectos nuevos».
+
 **84 de 84 exportaciones correctas** en Windows x64. Los 14 efectos pasaron en vertical y horizontal con sonido, tanto en modo CPU como en modo DirectML. También pasaron los 14 en ambos formatos sin sonido, en CPU. Las imágenes del [README](README.md) son fotogramas de las salidas verticales en CPU. El personaje y el paisaje se dibujan por código.
 
 ## Instalación y alcance
@@ -168,3 +170,13 @@ Límites que siguen:
 - En Ubuntu 24.04 sin Google Chrome, el Chrome que descarga el instalador no arranca y hay que instalar Google Chrome.
 - detras con la palabra de ejemplo va delante o casi no se tapa en varios vídeos. En un plano que se acerca mucho puede caer sobre la boca, y en otro la cabeza tapó tanto la P de «¡UPS!» que cuesta leerla. Hay que mirar la revisión y repetir.
 - No se ha probado con un vídeo HDR grabado por un iPhone ni con otros archivos de un móvil real.
+
+## Los 21 efectos nuevos, 26 de diciembre de 2026
+
+Con los de `cursor` a `rasgar` son 35 efectos. Las cifras y los tiempos de los apartados anteriores son de los 14 primeros.
+
+- En Windows x64, con el recorte en CPU, se probaron los 35 en vertical y los 21 nuevos también en horizontal, a 25 y 60 fps, con sonido AAC y sin él: 224 exportaciones correctas sobre tramos de 0,4 s de un vídeo de una persona. Coincidieron medidas, duración y fotogramas, y el audio no cambió. Se miró una hoja de seis instantes por efecto, no cada fotograma de cada formato.
+- Una revisión posterior los ejecutó en Windows y en Linux (WSL), en CPU.
+- No se han ejecutado en macOS. La comprobación automática de GitHub (Windows, Mac y Linux) todavía no ha corrido con los 35.
+- De los 21 nuevos no se ha probado el recorte con DirectML.
+- `npm test` incluye casos para los rótulos de `torre`, los textos vacíos, el aviso cuando no aparece ninguna persona y los 35 efectos con clips de tres segundos.
