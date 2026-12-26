@@ -8,7 +8,7 @@ if(!window.vacio){
     vacio.drawImage(placa,(W-ancho)/2,(H-alto)/2,ancho,alto)
   }else{
     avisos.add('Fondo estimado con los bordes visibles. Para recuperar los objetos ocultos usa «fondo» con una foto del sitio vacío.')
-    const r=Math.min(W,H)*.022
+    const r=Math.min(W,H)*.013
     vacio.filter='blur('+r+'px)'
     vacio.drawImage(limpio(),-r*3,-r*3,W+r*6,H+r*6)
   }

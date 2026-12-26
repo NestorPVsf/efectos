@@ -8,12 +8,24 @@ c.save()
 c.translate(x,y)
 c.scale(k,k)
 // La O central de HOY es el portal. Las letras laterales salen del campo al acercarse.
-c.save()
-c.scale(Math.min(.96,W/H*.34),1)
-const lado=(rx*1.46+Math.min(W*.079,H*.18))/Math.min(.96,W/H*.34)
-txt(p.izquierda,-lado,0,H*.49,claro,H*.43)
-txt(p.derecha,lado,0,H*.49,claro,H*.43)
-c.restore()
+// Reservar el margen en pantalla incluso durante la entrada. Al iniciar
+// la inmersión, las letras acompañan al bisel fuera del plano.
+const limite=W*.46/(k-3.8*cl((u-.7)/.3)**3)
+const inicio=Math.min(rx*1.46+W*.01,limite-W*.065)
+for(const lado of [-1,1]){
+ const letra=lado<0?p.izquierda:p.derecha
+ c.save()
+ c.font='900 '+H*.49+'px Any'
+ c.textAlign='center'
+ c.textBaseline='middle'
+ const m=c.measureText(letra)
+ const ancho=m.actualBoundingBoxLeft+m.actualBoundingBoxRight
+ c.translate(lado*(inicio+limite)/2,0)
+ c.scale(Math.min(.96,(limite-inicio)/Math.max(1,ancho)),1)
+ c.fillStyle=claro
+ c.fillText(letra,(m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/2,0)
+ c.restore()
+}
 for(let i=0;i<=12;i++){
  const r=i/12
  c.beginPath()

@@ -32,42 +32,38 @@ function cabeza(){
   return cima
 }
 
-// Prolonga las líneas horizontales del decorado. Se descarta el contorno
-// (pelo, reflejos) y los huecos interiores, por ejemplo entre brazo y pecho.
-const fondoPlano=lienzo(w,h)
+// Excluir también el borde suave del pelo. Cada nivel promedia solo el
+// decorado visible (alfa premultiplicado). Al volver a subir, el color
+// interpolado entra por detrás de los huecos y conserva el detalle exterior.
+const niveles=[]
 function limpio(){
   reducido.clearRect(0,0,w,h)
   reducido.filter='blur('+Math.max(w,h)*.009+'px)'
   reducido.drawImage(mask.canvas,0,0)
   reducido.filter='none'
-  const alfa=reducido.getImageData(0,0,w,h).data
-  fondoPlano.drawImage(source,0,0,w,h)
-  const imagen=fondoPlano.getImageData(0,0,w,h), rgb=imagen.data
-  let ultima=-1
-  for(let y=0;y<h;y++){
-    const fila=y*w
-    let izq=0,der=w-1
-    while(izq<w&&alfa[4*(fila+izq)+3]<3) izq++
-    while(der>=0&&alfa[4*(fila+der)+3]<3) der--
-    if(!izq&&der===w-1) continue
-    for(let x=izq;x<=der;x++){
-      const a=izq?izq-1:der+1,b=der<w-1?der+1:a
-      const k=suave((x-izq+1)/(der-izq+2))
-      for(let j=0;j<3;j++)
-        rgb[4*(fila+x)+j]=rgb[4*(fila+a)+j]*(1-k)+rgb[4*(fila+b)+j]*k
-    }
-    // Si la persona ocupa toda la fila, interpolar entre las dos más cercanas.
-    for(let z=ultima+1;z<y;z++){
-      const k=ultima<0?1:suave((z-ultima)/(y-ultima))
-      for(let j=0;j<w*4;j++)
-        rgb[4*z*w+j]=rgb[4*Math.max(0,ultima)*w+j]*(1-k)+rgb[4*fila+j]*k
-    }
-    ultima=y
+  const borde=reducido.getImageData(0,0,w,h)
+  for(let i=3;i<borde.data.length;i+=4)
+    borde.data[i]=Math.min(255,borde.data[i]*18)
+  reducido.putImageData(borde,0,0)
+  const fondo=niveles[0]??=lienzo(W,H)
+  fondo.globalCompositeOperation='copy'
+  fondo.drawImage(source,0,0)
+  fondo.globalCompositeOperation='destination-out'
+  fondo.drawImage(reducido.canvas,0,0,W,H)
+  let a=W,b=H,n=0
+  while(a>1||b>1){
+    a=Math.ceil(a/2); b=Math.ceil(b/2)
+    const nivel=niveles[++n]??=lienzo(a,b)
+    nivel.globalCompositeOperation='copy'
+    nivel.drawImage(niveles[n-1].canvas,0,0,a,b)
   }
-  for(let y=ultima+1;y<h;y++){
-    if(ultima<0) for(let j=4*y*w;j<4*(y+1)*w;j++) rgb[j]=j%4===3?255:45
-    else rgb.copyWithin(4*y*w,4*ultima*w,4*(ultima+1)*w)
+  const pixel=niveles[n].getImageData(0,0,1,1).data
+  niveles[n].fillStyle=pixel[3]?'rgb('+pixel.slice(0,3).join(',')+')':'#2d2d2d'
+  niveles[n].fillRect(0,0,1,1)
+  while(n){
+    const grande=niveles[n-1]
+    grande.globalCompositeOperation='destination-over'
+    grande.drawImage(niveles[n--].canvas,0,0,grande.canvas.width,grande.canvas.height)
   }
-  fondoPlano.putImageData(imagen,0,0)
-  return fondoPlano.canvas
+  return fondo.canvas
 }
