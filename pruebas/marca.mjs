@@ -129,6 +129,22 @@ try {
     assert.deepEqual(sinSignos,serie,'Un signo que falta no sale de la letra de serie')
   }
 
+  // Un logotipo alargado y sin transparencia se ve entero en la esquina de grafico: rojo y azul son sus extremos.
+  {
+    ff('-f','lavfi','-i','color=0x00FF00:size=600x100','-vf','drawbox=0:0:30:100:0xFF0000:fill,drawbox=570:0:30:100:0x0000FF:fill','-frames:v','1',en('extremos.png'))
+    bien(pedir({logo:en('extremos.png')}))
+    const {page}=await abrir('grafico',guardada(),1080,1920)
+    const n=await page.evaluate(async()=>{
+      const gris=lienzo(W,H); gris.fillStyle='#777'; gris.fillRect(0,0,W,H)
+      await cargar(gris.canvas.toDataURL('image/jpeg').split(',')[1]); componer(28)
+      const d=mix.getImageData(0,0,W,H).data, n=[0,0]
+      for(let j=0;j<W*H;j++) { const [r,g,b]=d.subarray(4*j,4*j+3); if(r>220&&g<40&&b<40) n[0]++; if(b>220&&g<40&&r<40) n[1]++ }
+      return n
+    })
+    await page.close()
+    assert.ok(n.every(x=>x>50),'El logotipo sale cortado: '+n)
+  }
+
   // Contraste real de cada texto, medido en los píxeles antes y después de pintarlo.
   const marcas=[['#000022'],['#FFFFFF'],['#C8102E'],HORNO,['#FFF200','#808080']], flojos=[]
   let textos=0

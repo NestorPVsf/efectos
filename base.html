@@ -56,7 +56,8 @@ function amber(y,h){let g=c.createLinearGradient(0,y,0,y+h);g.addColorStop(0,M.b
 // El logotipo sobre una ficha que contrasta con él, para que no se pierda encima del panel.
 function ficha(x,y,w,h,r){
  box(x,y,w,h,r,M.logo.claro?ink:'#FFFFFF')
- const aire=M.logo.lleno?0:Math.min(w,h)*(r*2>=h?.2:.12), k=(M.logo.lleno?Math.max:Math.min)((w-2*aire)/logo.width,(h-2*aire)/logo.height)
+ // Solo la foto de perfil, redonda, recorta; en una esquina el logotipo se ve entero.
+ const redonda=r*2>=h, aire=M.logo.lleno?0:Math.min(w,h)*(redonda?.2:.12), k=(M.logo.lleno&&redonda?Math.max:Math.min)((w-2*aire)/logo.width,(h-2*aire)/logo.height)
  c.save();c.beginPath();c.roundRect(x,y,w,h,r);c.clip()
  c.drawImage(logo,x+(w-logo.width*k)/2,y+(h-logo.height*k)/2,logo.width*k,logo.height*k);c.restore()
 }
