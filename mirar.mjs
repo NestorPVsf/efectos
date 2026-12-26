@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import {borrar} from './borrar.mjs'
 import {Aviso,ff,fotograma,raiz,sondear} from './motor.mjs'
 
 export const instantes=(desde,hasta,n)=>Array.from({length:n},(_,i)=>desde+(hasta-desde)*(i+.5)/n)
@@ -84,6 +85,6 @@ export function hoja(clip,destino,desde=0,hasta,elegidos) {
     ff('-i',path.join(carpeta.replaceAll('%','%%'),'%d.jpg'),
       '-vf','tile='+columnas+'x'+Math.ceil(tiempos.length/columnas)+':padding=8:color=white',
       '-frames:v','1','-update','1','-q:v','3',destino)
-  } finally { fs.rmSync(carpeta,{recursive:true,force:true}) }
+  } finally { borrar(carpeta) }
   return tiempos.map(t=>+t.toFixed(2))
 }

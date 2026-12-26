@@ -367,7 +367,7 @@ casos['FFmpeg muerto por una señal no es un éxito']=async()=>{
 casos['instalar no borra a través de un .local enlazado']=async()=>{
   const copia=en('copia'), fuera=en('fuera')
   fs.mkdirSync(copia); fs.mkdirSync(path.join(fuera,'chrome-headless-shell'),{recursive:true})
-  for(const n of ['instalar.mjs','package.json','package-lock.json']) fs.copyFileSync(path.join(raiz,n),path.join(copia,n))
+  for(const n of ['instalar.mjs','borrar.mjs','package.json','package-lock.json']) fs.copyFileSync(path.join(raiz,n),path.join(copia,n))
   fs.symlinkSync(fuera,path.join(copia,'.local'),'junction')
   const r=spawnSync(process.execPath,[path.join(copia,'instalar.mjs')],{encoding:'utf8',timeout:60000})
   assert.equal(r.status,1,r.stdout+r.stderr)

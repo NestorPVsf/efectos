@@ -5,6 +5,7 @@ import https from 'node:https'
 import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
+import {borrar} from './borrar.mjs'
 import {Aviso} from './motor.mjs'
 
 export const TOPE=10*1024*1024
@@ -194,7 +195,7 @@ export async function bajarWeb({direcciones}={},plazo=60000) {
       fs.writeFileSync(destino,r.datos,{flag:'wx'})
       hechas++
       console.log((i+1)+'. '+destino+(host===new URL(direccion).host?'':' (redirigida a '+host+')'))
-    } catch(e) { if(!(e instanceof Aviso)) throw e; fallo=e; console.log((i+1)+'. AVISO: '+e.message) }
+    } catch(e) { if(!(e instanceof Aviso)) { borrar(carpeta); throw e } fallo=e; console.log((i+1)+'. AVISO: '+e.message) }
   }
-  if(!hechas) { fs.rmdirSync(carpeta); throw fallo }
+  if(!hechas) { borrar(carpeta); throw fallo }
 }

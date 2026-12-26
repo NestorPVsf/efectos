@@ -3,6 +3,7 @@ import path from 'node:path'
 import {execFileSync, spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {createRequire} from 'node:module'
+import {borrar} from './borrar.mjs'
 
 export const raiz = import.meta.dirname
 export const leer = file => fs.readFileSync(path.resolve(raiz,file),'utf8').replace(/^\uFEFF/,'')
@@ -256,10 +257,9 @@ export async function codificar(destino, tasa, imagenes, clip, temporal=destino)
   const fin = once(salida,'close'), errores = cola(salida)
   // Si se corta la orden a medias, no queda un MP4 roto junto al original.
   const salir = () => process.exit(130)
-  // Con recursive, Node reintenta mientras Windows aún tiene el archivo abierto.
   const limpiar = () => {
     salida.kill('SIGKILL')
-    try { fs.rmSync(temporal,{recursive:true,force:true,maxRetries:10,retryDelay:100}) } catch {}
+    try { borrar(temporal) } catch {}
   }
   process.once('exit',limpiar).once('SIGINT',salir).once('SIGTERM',salir)
   let fallo

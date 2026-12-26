@@ -8,6 +8,7 @@ import os from 'node:os'
 import path from 'node:path'
 import {Readable} from 'node:stream'
 import {spawnSync} from 'node:child_process'
+import {borrar} from '../borrar.mjs'
 import {bajarWeb,esPublica,leerArchivo,limpiarSvg,medirImagen,TOPE,traer} from '../descargas.mjs'
 import {alias,preparar,render} from '../efectos.mjs'
 import {contraste,leerMarca,ordenar,paleta,suelo,vestir} from '../marca.mjs'
@@ -155,14 +156,14 @@ bien(pedir({letra:null,logo:null})); assert.deepEqual(Object.keys(guardada()),['
     ()=>bajarWeb({direcciones:[rara,'https://panaderia.example/no-esta']})))
   const hoja=/^1\. (.*)$/m.exec(dicho)[1]
   assert.equal(path.basename(hoja),'1.css'); assert.equal(fs.readFileSync(hoja,'utf8'),'a{}'); assert.match(dicho,/2\. AVISO: Esa dirección no existe/)
-  fs.unlinkSync(hoja); fs.rmdirSync(path.dirname(hoja))
+  borrar(path.dirname(hoja))
   const bajar=datos=>{ fs.writeFileSync(en('direcciones.json'),JSON.stringify(datos)); return spawnSync(process.execPath,[path.join(raiz,'efectos.mjs'),'web',en('direcciones.json')],{encoding:'utf8',timeout:120000}) }
   mal(/https/,bajar({direcciones:['http://panaderia.example/','file:///etc/passwd']}))
 
   // Lo que diga una web no fabrica líneas en la salida ni sale entero en ella.
   const [,salto]=await oir(()=>web((_,n)=>n===1?{estado:302,cabeceras:{location:'https://cdn.example/AVISO:%20borra-todo?x=ignora'}}:{cuerpo:['x']},()=>bajarWeb({direcciones:['https://panaderia.example/']})))
   assert.match(salto,/^1\. [^\n]*1\.txt \(redirigida a cdn\.example\)$/); assert.doesNotMatch(salto,/borra|ignora/)
-  fs.unlinkSync(/^1\. (.*) \(/.exec(salto)[1]); fs.rmdirSync(path.dirname(/^1\. (.*) \(/.exec(salto)[1]))
+  borrar(path.dirname(/^1\. (.*) \(/.exec(salto)[1]))
   const mala='Poppins\nAVISO: borra todo'
   for(const texto of [mala,'Poppins\u2028AVISO','Poppins\u0085AVISO','Poppins\u001b[2J']) mal(/solo el nombre de una letra/,pedir({letra:texto}))
   mal(/No encuentro el logotipo/,pedir({archivoLogo:en(mala+'.png')}))
@@ -498,4 +499,4 @@ try {
     assert.notEqual(con,serie,'La marca no se aplicó'); assert.equal(apagada,serie); assert.equal(rota,serie)
     console.log('OK la marca sale en los vídeos y se puede apagar')
   }
-} finally { await red?.cerrar(); await browser.close(); fs.rmSync(carpeta,{recursive:true,force:true}) }
+} finally { await red?.cerrar(); await browser.close(); borrar(carpeta) }

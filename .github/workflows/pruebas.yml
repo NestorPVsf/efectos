@@ -17,7 +17,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {nombre: Windows, equipo: windows-latest, chrome: ''}
+          # Con Node 24.11.1, fs.rmSync no borra en Windows las carpetas con tildes: se prueba con esa versión.
+          - {nombre: Windows, equipo: windows-latest, chrome: '', node: 24.11.1}
           - {nombre: Windows sin Chrome, equipo: windows-latest, chrome: --chrome-local}
           - {nombre: Mac Apple Silicon, equipo: macos-latest, chrome: ''}
           - {nombre: Mac Apple Silicon sin Chrome, equipo: macos-latest, chrome: --chrome-local}
@@ -27,7 +28,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: ${{ matrix.node || 22 }}
       - name: Instalar desde cero
         run: node instalar.mjs ${{ matrix.chrome }}
       - name: Repetir la instalación
@@ -43,8 +44,8 @@ jobs:
           printf /no/existe > .local/chrome.txt
           salida=$(node instalar.mjs ${{ matrix.chrome }})
           echo "$salida"
-          # Sin --chrome-local tiene que servir el Chrome del equipo, sin descargar otro.
-          [ -n "${{ matrix.chrome }}" ] || [[ $salida != *"Descargando Chrome"* ]]
+          # Tiene que servir el Chrome del equipo, o el ya descargado, sin bajar otro.
+          [[ $salida != *"Descargando Chrome"* ]]
       - name: Los 14 efectos
         run: npm test
       - name: Causa del fallo

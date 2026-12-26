@@ -1,6 +1,6 @@
 # /efectos
 
-Ponle un efecto a un vídeo desde Claude Code en Windows o Mac. El vídeo se procesa en tu equipo.
+Ponle un efecto a un vídeo desde Claude Code en Windows, Mac o Linux. El vídeo se procesa en tu equipo.
 
 **Para instalarlo**, pega el enlace de este repositorio en Claude Code y dile «instala esto». Después prueba a escribir
 
@@ -56,7 +56,7 @@ La marca se guarda en la carpeta `.efectos` de tu usuario, así que sigue ahí a
 
 ### Instalación para Claude Code
 
-Guarda el repositorio completo en `~/.claude/skills/efectos/`, con `SKILL.md` en la raíz. En Windows, `~` es la carpeta del usuario. Respeta las copias existentes. Comprueba Node.js ≥ 22.19 y npm. Si faltan, instala Node LTS con el gestor del equipo o indica en una frase qué falta. Ejecuta `node instalar.mjs` en esa carpeta. Necesita internet la primera vez. Si el comando no aparece, abre otra sesión de Claude Code.
+Guarda el repositorio completo en `~/.claude/skills/efectos/`, con `SKILL.md` en la raíz (con `git clone` o descomprimiendo el ZIP del repositorio). En Windows, `~` es la carpeta del usuario. Respeta las copias existentes. Comprueba Node.js ≥ 22.19 y npm. Si faltan, instala Node LTS con el gestor del equipo o indica en una frase qué falta. Ejecuta `node instalar.mjs` en esa carpeta. La primera vez necesita internet y 1,5 GB libres, y puede tardar varios minutos. En Linux, si el instalador dice que Chrome no arranca, instala Google Chrome y repite. Si el comando no aparece, abre otra sesión de Claude Code.
 
 [Guía de uso](SKILL.md) · [Pruebas y tiempos](INFORME.md) · [Código propio bajo MIT](LICENSE)
 
