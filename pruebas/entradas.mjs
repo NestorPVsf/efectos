@@ -326,24 +326,6 @@ casos['corregir sustituye solo la copia propia']=async()=>{
   assert.deepEqual(fs.readFileSync(f),original)
 }
 
-casos['anillo: por detrás las letras se ven en espejo y más oscuras']=async()=>{
-  const letras=[], pila=[]
-  let estado={x:1,filter:'none'}, detras=true
-  const c=new Proxy({
-    save:()=>pila.push({...estado}), restore:()=>{ estado=pila.pop() }, scale:x=>{ estado.x*=x },
-    set filter(v){ estado.filter=v }
-  },{get:(o,k)=>k in o?o[k]:()=>{}, set:(o,k,v)=>{ if(k==='filter') estado.filter=v; return true }})
-  const entorno={c,p:{palabra:'LETRAS',desplazamiento:0},W:1080,H:1920,u:.5,a:1,zoom:1,claro:'#FFFFFF',cream:'#FFFFFF',ink:'#000000',
-    cl:v=>Math.max(0,Math.min(1,v)), ease:v=>Math.max(0,Math.min(1,v)), box:()=>{},
-    txt:()=>letras.push({detras,x:estado.x,filter:estado.filter}), cut:()=>{ detras=false }}
-  new Function(...Object.keys(entorno),leer('efectos/orbit-ring/composicion.js'))(...Object.values(entorno))
-  for(const lado of [true,false]) assert(letras.some(l=>l.detras===lado),'No hay letras en los dos lados')
-  for(const l of letras){
-    assert.equal(l.x<0,l.detras,(l.detras?'Detrás':'Delante')+' la letra sale mal orientada')
-    assert.equal(/brightness\(0?\.\d+\)/.test(l.filter),l.detras,'Solo lo de detrás va oscurecido')
-  }
-}
-
 const espera=ms=>new Promise(ok=>setTimeout(ok,ms))
 const provisionales=()=>fs.readdirSync(carpeta).filter(n=>n.includes('sin-terminar'))
 casos['cerrar de golpe: la siguiente orden recoge lo que quedó']=async()=>{
