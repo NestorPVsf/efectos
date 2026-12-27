@@ -163,7 +163,7 @@ Se corrigieron tres fallos:
 - Con el disco lleno, el instalador culpaba a la conexión.
 - Con `--chrome-local`, repetir la instalación podía borrar un Chrome ya descargado.
 
-Al cancelar con Ctrl+C no queda ningún MP4 junto al vídeo. Si se mata el proceso a la fuerza, lo provisional queda dentro de la carpeta del encargo, en `.efectos-revision/`, y lo quita `limpiar` con su id. Ninguna orden borra nada por cómo se llama.
+Al cancelar con Ctrl+C no queda ningún MP4 junto al vídeo. Si se mata el proceso a la fuerza, lo provisional queda dentro de la carpeta del encargo, en `.efectos-revision/`, y la siguiente orden lo quita: solo en encargos con su registro en `.local/`. Ninguna orden borra nada por cómo se llama.
 
 Límites que siguen:
 

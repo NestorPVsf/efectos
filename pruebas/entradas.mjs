@@ -420,6 +420,17 @@ casos['cerrar de golpe a mitad: nada junto al vídeo y limpiar recoge lo del enc
   assert.deepEqual(fs.readdirSync(dir).sort(),['.efectos-revision','toma.mp4'],'Quedó algo suelto junto al vídeo')
   efectos('limpiar',id)
   assert.deepEqual(fs.readdirSync(dir),['toma.mp4'])
+  // Sin encargo previo: la siguiente orden recoge, por su registro, lo que dejó la cortada.
+  const otro=spawn(process.execPath,[path.join(raiz,'efectos.mjs'),'lista',f],{stdio:'ignore'})
+  const acaba=new Promise(ok=>otro.on('close',ok))
+  for(let n=0;n<1200 && !guardando();n++) await espera(50)
+  assert(guardando(),'No llegó a guardar nada')
+  const cortado=fs.readdirSync(path.join(dir,'.efectos-revision'))
+  otro.kill('SIGKILL'); await acaba; await espera(3000)
+  const nuevo=encargo(efectos('revisar',f))
+  assert.deepEqual(fs.readdirSync(path.join(dir,'.efectos-revision')),[nuevo],'No recogió el encargo cortado '+cortado)
+  efectos('limpiar',nuevo)
+  assert.deepEqual(fs.readdirSync(dir),['toma.mp4'])
 }
 
 casos['cortar la orden mientras se guarda no deja nada']=async()=>{

@@ -19,12 +19,27 @@ function carpeta(dir) {
   return !!s
 }
 export function guardar(tarea) {
-  const {id,video,copias,revisiones}=tarea
+  const {id,video,copias,revisiones,pid}=tarea
   fs.mkdirSync(path.dirname(registro(id)),{recursive:true})
-  fs.writeFileSync(registro(id),JSON.stringify({video,copias,revisiones}))
+  fs.writeFileSync(registro(id),JSON.stringify({video,copias,revisiones,pid}))
+}
+
+const vivo=pid=>{ try { process.kill(pid,0); return true } catch(e) { return e.code==='EPERM' } }
+// An order killed halfway leaves its temporary folder. Only tasks with their own record are swept, only
+// that folder, and the whole task only if it never got to produce anything.
+function barrer() {
+  let nombres=[]
+  try { nombres=fs.readdirSync(path.dirname(registro('x'))) } catch {}
+  for(const nombre of nombres) try {
+    const tarea=abrirTarea(nombre.replace(/\.json$/,'')), tmp=path.join(tarea.dir,'tmp')
+    if(!tarea.pid || vivo(tarea.pid) || !tarea.existe || !mirar(tmp)?.isDirectory()) continue
+    vaciar(tmp)
+    if(!tarea.copias.length && !tarea.revisiones.length) limpiar(tarea.id)
+  } catch {}
 }
 
 export function crearTarea(video) {
+  barrer()
   const clip=path.resolve(video)
   if(clip.split(path.sep).includes(REVISION))
     throw new Aviso('Ese vídeo es una copia sin entregar: entrégala antes con node efectos.mjs entregar y su encargo.')
@@ -86,6 +101,8 @@ export function temporal(tarea) {
   vaciar(tmp)
   try { fs.mkdirSync(tmp) }
   catch(e) { throw new Aviso('No puedo crear la carpeta provisional de este encargo: empieza uno nuevo.',e.stack) }
+  tarea.pid=process.pid
+  guardar(tarea)
   return tmp
 }
 

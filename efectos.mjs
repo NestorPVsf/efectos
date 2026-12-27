@@ -191,15 +191,19 @@ export async function montar(nombre,entrada,params={},id) {
   if(marca) console.log('Con tu marca: '+describir(marca)+'.')
   // Se escribe en la carpeta del encargo y solo se entrega cuando se pide: nunca queda un MP4 a medias.
   const tarea=id?delEncargo(id,clip):crearTarea(clip)
+  // El id se dice al nacer: si la orden se corta, con él se recoge.
+  if(!id) console.log('Encargo: '+tarea.id)
   let tmp
   try { tmp=temporal(tarea) } catch(e) { if(!id) limpiar(tarea.id); throw e }
   const parcial=path.join(tmp,'video.mp4')
-  const recoger=()=>{ try { vaciar(tmp) } catch {} }
+  let hecho
+  // Si falla o se corta con Ctrl+C y el encargo nació aquí, no queda nada de él.
+  const recoger=()=>{ try { vaciar(tmp); if(!hecho && !id) limpiar(tarea.id) } catch {} }
   process.once('exit',recoger)
   if(recorta && params.duracion===undefined && plantilla.duracion===undefined && quedan>TOPE)
     console.log('El vídeo es largo: aplico el efecto '+TOPE+' s desde el segundo '+(+p.entrada.toFixed(2))+' y el resto queda igual. Para otro tramo, indica inicio y duración.')
   const inicio=Date.now()
-  let browser,red,destino,tandas,hecho
+  let browser,red,destino,tandas
   try {
     browser=await abrirChrome()
     const page=await preparar(browser,dir,p,W,H,total,clip,marca?.letra?.datos)
@@ -254,8 +258,6 @@ export async function montar(nombre,entrada,params={},id) {
     recoger()
     await red?.cerrar()
     await browser?.close()
-    // Si falla y el encargo nació aquí, no queda nada de él.
-    if(!hecho && !id) limpiar(tarea.id)
   }
   console.log('Copia sin entregar: '+destino+' ('+((Date.now()-inicio)/1000).toFixed(1)+' s)')
   // El MP4 ya está hecho: si falla la imagen de revisión no se pierde.
