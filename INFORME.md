@@ -83,7 +83,7 @@ Las pruebas anteriores usaban un dibujo. Con vídeos de banco de una y dos perso
 - detras mira la silueta en varios instantes del tramo. Pone el texto lo más grande que puede, centrado en la persona, con la cabeza tapando la parte baja de las letras: como mucho un 12 % de una letra al colocarlo. Si así no cabe, lo pone donde se lea, y si tampoco, delante. Avisa cuando va delante y cuando la persona casi no llega a taparlo. El texto no se mueve. Cada fotograma se mide contra su máscara y avisa si una letra queda tapada en más de un 22 %.
 - El recorte usa la proporción de análisis que recomienda RVM y descarta los velos sueltos. Una persona pequeña se conserva si el modelo está seguro de ella. El modelo tarda entre dos y tres veces más por fotograma que antes; el render completo tarda menos que eso de más, porque el resto no cambia.
 - cifras mide cada rótulo y cada número, pone las tarjetas delante y abajo si detrás no se leerían y avisa si la persona se mueve y los tapa. cristal va en fila bajo la cara en vertical.
-- Cada exportación deja en el temporal del sistema una imagen con seis instantes, y la skill obliga a mirarla antes de entregar.
+- Cada encargo tiene una carpeta nueva en `.efectos-revision/`, junto al vídeo, con sus ajustes, sus copias y una imagen con seis instantes de cada una; la skill obliga a mirarla antes de entregar. `entregar` deja la copia junto al original sin reemplazar nada y quita solo lo que creó el encargo.
 - `node pruebas/texto.mjs` mide sobre el fotograma final cuánto de cada letra queda tapado, con palabras de 4 a 12 letras y frases de dos y tres, en vertical y horizontal, con la cabeza centrada, ladeada, en movimiento, pegada al borde y con dos personas juntas. Con sitio, exige además que la persona tape algo y que el texto sea grande y esté centrado en ella.
 
 Se probó en Linux y en Windows con DirectML, con clips de 3 s. detras solo queda claramente detrás cuando hay aire sobre la cabeza y la persona se mueve poco; si no, avisa. Los rótulos de los demás efectos no detectan caras: en un primerísimo plano hay que moverlos con `desplazamiento` tras ver la revisión. Un objeto que la persona sostiene puede quedar oscurecido o a medias en foco.
@@ -119,7 +119,7 @@ Las dependencias descargadas y los vídeos de prueba quedan fuera de la entrega.
 | `instalar.mjs`, `package.json`, `package-lock.json`, `.gitignore` | Instalación repetible, versiones y exclusión de archivos locales. |
 | `marca.mjs` | Guarda la marca de la persona y reparte sus colores. |
 | `descargas.mjs` | Descargas y archivos de la persona, con sus límites. |
-| `efectos.mjs`, `motor.mjs`, `base.html`, `recorte.mjs` | Selección y tiempos, codificación y audio, composición y recorte local. |
+| `efectos.mjs`, `tarea.mjs`, `motor.mjs`, `base.html`, `recorte.mjs` | Selección y tiempos, codificación y audio, composición y recorte local. |
 | `pruebas/clip.mjs`, `pruebas/probar.mjs` | Generación del dibujo y verificación automática. |
 | `pruebas/entradas.mjs` | Vídeos de móvil generados y mensajes de error. |
 | `pruebas/marca.mjs` | Marca de ejemplo, contraste de cada texto e imagen de antes y después. |
@@ -163,7 +163,7 @@ Se corrigieron tres fallos:
 - Con el disco lleno, el instalador culpaba a la conexión.
 - Con `--chrome-local`, repetir la instalación podía borrar un Chrome ya descargado.
 
-Al cancelar con Ctrl+C no queda nada junto al vídeo. Si se mata el proceso a la fuerza, queda la carpeta provisional, sin ningún MP4 publicado, y la siguiente orden la borra.
+Al cancelar con Ctrl+C no queda ningún MP4 junto al vídeo. Si se mata el proceso a la fuerza, lo provisional queda dentro de la carpeta del encargo, en `.efectos-revision/`, y la siguiente orden lo quita: solo en encargos con su registro en `.local/`. Ninguna orden borra nada por cómo se llama.
 
 Límites que siguen:
 

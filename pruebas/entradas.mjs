@@ -225,33 +225,32 @@ casos['ajustes de color que no son números']=async()=>{
   await render('barrido',bueno,{...breve,brillo:2,contraste:.5,saturacion:0}) // Los extremos valen.
 }
 
-casos['sin enlaces duros el MP4 aparece de una vez']=async()=>{
+casos['destino ocupado a última hora, sin enlaces duros: nunca se pisa']=async()=>{
   const base=en('exfat'), entero=en('provisional.bin')
   fs.writeFileSync(entero,'entero'); fs.writeFileSync(base+'.mp4','de antes')
   const {linkSync,copyFileSync,renameSync}=fs
+  // Alguien ocupa el nombre justo antes de la última operación.
+  let pendiente=true
+  const colarse=destino=>{ if(pendiente && destino.endsWith('-2.mp4')){ pendiente=false; fs.writeFileSync(destino,'ajeno') } }
   fs.linkSync=()=>{ throw Object.assign(Error('sin enlaces'),{code:'EPERM'}) }
-  fs.copyFileSync=()=>{ throw Error('copiar escribe el nombre final poco a poco') }
-  try {
-    assert.equal(publicar(entero,base),base+'-2.mp4')
-    fs.renameSync=()=>{ throw Error('falla al mover') }
-    assert.throws(()=>publicar(base+'-2.mp4',base),/falla al mover/)
-  } finally { Object.assign(fs,{linkSync,copyFileSync,renameSync}) }
-  assert.equal(fs.readFileSync(base+'-2.mp4','utf8'),'entero')
+  fs.copyFileSync=(a,b,...resto)=>{ colarse(b); return copyFileSync(a,b,...resto) }
+  fs.renameSync=(a,b)=>{ colarse(b); return renameSync(a,b) }
+  try { assert.equal(publicar(entero,base),base+'-3.mp4') }
+  finally { Object.assign(fs,{linkSync,copyFileSync,renameSync}) }
   assert.equal(fs.readFileSync(base+'.mp4','utf8'),'de antes')
-  assert(!fs.existsSync(entero))
-  assert(!fs.existsSync(base+'-3.mp4'),'Quedó el nombre reservado')
+  assert.equal(fs.readFileSync(base+'-2.mp4','utf8'),'ajeno','Pisó un archivo que apareció a última hora')
+  assert.equal(fs.readFileSync(base+'-3.mp4','utf8'),'entero')
 }
 
-casos['nombre muy largo y carpeta compartida con otro equipo']=async()=>{
+casos['nombre muy largo, y una carpeta ajena que se llama como las provisionales de antes']=async()=>{
   // En Windows lo que está limitado es la ruta entera.
   const f=crear('n'.repeat(process.platform==='win32'?80:225)+'.mp4',...imagen(96,96,10,1),...h264)
   const equipo=createHash('sha256').update(os.hostname()).digest('hex').slice(0,8)
-  const propio=en('sin-terminar-'+equipo+'-999999999-abcdef'), ajeno=en('sin-terminar-ffffffff-999999999-abcdef')
-  fs.mkdirSync(propio); fs.mkdirSync(ajeno)
+  const ajena=en('sin-terminar-'+equipo+'-999999999-abcdef')
+  fs.mkdirSync(ajena); fs.writeFileSync(path.join(ajena,'notas.txt'),'mías')
   await render('lista',f,breve)
-  assert(!fs.existsSync(propio),'No recogió lo suyo')
-  assert(fs.existsSync(ajeno),'Borró el render de otro equipo')
-  fs.rmdirSync(ajeno)
+  assert.equal(fs.readFileSync(path.join(ajena,'notas.txt'),'utf8'),'mías','Borró una carpeta por cómo se llama')
+  fs.unlinkSync(path.join(ajena,'notas.txt')); fs.rmdirSync(ajena)
 }
 
 casos['una lista disfrazada de vídeo no hace leer otros archivos']=async()=>{
@@ -275,21 +274,163 @@ casos['dos órdenes a la vez no se pisan']=async()=>{
   for(const r of hechos) revisar(r,{ancho:96,alto:96,segundos:2,fps:10,audio:null})
 }
 
+const efectos=(...args)=>{
+  const r=spawnSync(process.execPath,[path.join(raiz,'efectos.mjs'),...args],{encoding:'utf8',timeout:120000})
+  assert.equal(r.status,0,r.stdout+r.stderr)
+  return r.stdout
+}
+const probarOrden=(...args)=>spawnSync(process.execPath,[path.join(raiz,'efectos.mjs'),...args],{encoding:'utf8',timeout:120000})
+const encargo=dicho=>/Encargo: ([0-9a-f]{16})/.exec(dicho)?.[1]
+const contenido=dir=>fs.readdirSync(dir,{recursive:true}).map(n=>n.replaceAll('\\','/')).sort()
+// Una carpeta propia con un vídeo dentro y sus ajustes breves fuera de ella.
+function sitio(nombre) {
+  const dir=path.join(carpeta,nombre), f=path.join(dir,'toma.mp4'), json=en(nombre+'.json')
+  fs.mkdirSync(dir)
+  ff(...imagen(96,96,10,2),...h264,f)
+  fs.writeFileSync(json,JSON.stringify(breve))
+  return {dir,f,json,rev:path.join(dir,'.efectos-revision'),original:fs.readFileSync(f)}
+}
+// Enlace a un archivo; en Windows sin permiso para crearlos, enlace duro, que se escribe a través igual.
+function enlazar(destino,enlace) {
+  try { fs.symlinkSync(destino,enlace,'file') }
+  catch(e) { if(e.code!=='EPERM') throw e; fs.linkSync(destino,enlace) }
+}
+
+casos['cada encargo en su carpeta junto al vídeo, y entregar no deja nada']=async()=>{
+  const {dir,f,rev}=sitio('una tarea')
+  const temporales=()=>fs.readdirSync(os.tmpdir()).filter(n=>n.startsWith('efectos-revision-')||n.startsWith('efectos-hoja-'))
+  const antes=temporales()
+  const mirado=efectos('revisar',f), id=encargo(mirado)
+  assert(id,mirado)
+  const ajustes=path.join(rev,id,'ajustes.json')
+  fs.writeFileSync(ajustes,JSON.stringify(breve))
+  const montado=efectos('lista',f,ajustes)
+  assert.equal(encargo(montado),id,'Los ajustes no llevaron la copia a su encargo')
+  const otra=efectos('lista',f,id)
+  for(const dicho of [mirado,montado,otra]){
+    const imagen=/^Revisión \(.*?\): (.*?)\r?$/m.exec(dicho)[1]
+    assert.equal(path.dirname(imagen),path.join(rev,id))
+    assert(fs.statSync(imagen).size>0)
+  }
+  assert.deepEqual(temporales(),antes,'Quedó algo en el temporal del sistema')
+  assert(!fs.existsSync(path.join(dir,'toma-lista.mp4')),'Entregó sin que se pidiera')
+  // Con el nombre de una copia se entrega esa; sin él, la última.
+  const primera=fs.readFileSync(path.join(rev,id,'copia.mp4'))
+  efectos('entregar',id,'copia.mp4')
+  assert.deepEqual(contenido(dir),['toma-lista.mp4','toma.mp4'])
+  assert.deepEqual(fs.readFileSync(path.join(dir,'toma-lista.mp4')),primera)
+}
+
+casos['una carpeta que es un enlace: ni se escribe ni se borra a través']=async()=>{
+  const {f,json,rev,dir}=sitio('enlace carpeta'), ajena=en('ajena de verdad')
+  fs.mkdirSync(ajena); fs.writeFileSync(path.join(ajena,'notas.txt'),'mías')
+  fs.symlinkSync(ajena,rev,'junction')
+  for(const args of [['revisar',f],['lista',f,json]]){
+    const r=probarOrden(...args)
+    assert.deepEqual(contenido(ajena),['notas.txt'],'Escribió o borró a través del enlace')
+    assert.equal(r.status,1,r.stdout)
+    assert.match(r.stderr,/es un enlace/)
+  }
+  // La carpeta del encargo cambiada por un enlace después de creada.
+  fs.unlinkSync(rev)
+  const id=encargo(efectos('revisar',f))
+  efectos('lista',f,id)
+  fs.renameSync(path.join(rev,id),en('apartada'))
+  fs.symlinkSync(ajena,path.join(rev,id),'junction')
+  fs.writeFileSync(path.join(ajena,'copia.mp4'),'ajena'); fs.writeFileSync(path.join(ajena,'revision.jpg'),'ajena')
+  for(const args of [['lista',f,id],['entregar',id],['limpiar',id]]){
+    const r=probarOrden(...args)
+    assert.equal(r.status,1,args[0]+': '+r.stdout)
+  }
+  assert.deepEqual(contenido(ajena),['copia.mp4','notas.txt','revision.jpg'])
+  assert.deepEqual(contenido(dir).filter(n=>n.startsWith('toma')),['toma.mp4'])
+}
+
+casos['un archivo que es un enlace al original no se escribe a través']=async()=>{
+  const {f,json,rev,dir,original}=sitio('enlace archivo')
+  // El apunte que guardaba la versión anterior, plantado como enlace.
+  fs.mkdirSync(rev); enlazar(f,path.join(rev,'toma-lista.mp4.copia'))
+  efectos('lista',f,json)
+  assert.deepEqual(fs.readFileSync(f),original,'Sobrescribió el original')
+  // Los nombres que usa un encargo, ocupados con enlaces al original antes de montar.
+  const id=encargo(efectos('revisar',f))
+  for(const n of ['copia.mp4','revision-2.jpg']) enlazar(f,path.join(rev,id,n))
+  efectos('lista',f,id)
+  assert.deepEqual(fs.readFileSync(f),original,'Sobrescribió el original')
+  efectos('entregar',id)
+  assert.deepEqual(fs.readFileSync(f),original)
+  // Lo que no creó el encargo sigue allí; lo que creó, no.
+  assert.deepEqual(contenido(path.join(rev,id)),['copia.mp4','revision-2.jpg'])
+  assert(fs.existsSync(path.join(rev,'toma-lista.mp4.copia')))
+  assert(!fs.readFileSync(path.join(dir,'toma-lista.mp4')).equals(original))
+}
+
+casos['limpiar deja lo que no es del encargo']=async()=>{
+  const {f,rev}=sitio('con notas')
+  const id=encargo(efectos('revisar',f))
+  // «id??…»: el mismo caso vale contra la versión anterior, que no imprimía encargo.
+  const dentro=path.join(rev,id??'','notas.txt')
+  fs.mkdirSync(rev,{recursive:true})
+  for(const n of [path.join(rev,'notas.txt'),dentro]) fs.writeFileSync(n,'mías')
+  const dicho=efectos('limpiar',id??f)
+  for(const n of [path.join(rev,'notas.txt'),dentro]) assert(fs.existsSync(n),'Borró '+n)
+  assert.match(dicho,/AVISO: dejo .*notas\.txt/)
+  assert.deepEqual(contenido(path.join(rev,id)),['notas.txt'])
+}
+
+casos['un vídeo de entrada que es un enlace: lo enlazado no se toca']=async()=>{
+  const {dir,rev,json,original}=sitio('entrada enlazada')
+  const real=path.join(rev,'original.mp4'), enlace=path.join(dir,'enlace.mp4')
+  fs.mkdirSync(rev); fs.renameSync(path.join(dir,'toma.mp4'),real)
+  enlazar(real,enlace)
+  const dicho=efectos('lista',enlace,json), id=encargo(dicho)
+  efectos(...id?['entregar',id]:['limpiar',enlace])
+  assert(fs.existsSync(real),'Borró el vídeo enlazado')
+  assert.deepEqual(fs.readFileSync(real),original)
+  assert.deepEqual(contenido(dir),['.efectos-revision','.efectos-revision/original.mp4','enlace-lista.mp4','enlace.mp4'])
+}
+
+casos['dos encargos a la vez no comparten nada']=async()=>{
+  const {f,rev,dir}=sitio('dos encargos')
+  const [a,b]=[efectos('revisar',f),efectos('revisar',f)]
+  const [ia,ib]=[encargo(a),encargo(b)]
+  const hojaB=/^Revisión \(.*?\): (.*?)\r?$/m.exec(b)[1]
+  efectos('limpiar',ia??f)
+  assert(fs.existsSync(hojaB),'Limpiar un encargo borró lo del otro')
+  assert.notEqual(ia,ib)
+  efectos('lista',f,ib)
+  efectos('entregar',ib)
+  assert.deepEqual(contenido(dir),['toma-lista.mp4','toma.mp4'])
+}
+
 const espera=ms=>new Promise(ok=>setTimeout(ok,ms))
 const provisionales=()=>fs.readdirSync(carpeta).filter(n=>n.includes('sin-terminar'))
-casos['cerrar de golpe: la siguiente orden recoge lo que quedó']=async()=>{
-  const f=crear('golpe.mp4',...imagen(96,96,10,30),...h264)
-  const hijo=spawn(process.execPath,[path.join(raiz,'efectos.mjs'),'lista',f],{stdio:'ignore'})
+casos['cerrar de golpe a mitad: nada junto al vídeo y limpiar recoge lo del encargo']=async()=>{
+  const {dir,f,rev}=sitio('golpe')
+  ff(...imagen(96,96,10,30),...h264,f)
+  const id=encargo(efectos('revisar',f))
+  const hijo=spawn(process.execPath,[path.join(raiz,'efectos.mjs'),'lista',f,...id?[id]:[]],{stdio:'ignore'})
   const fin=new Promise(ok=>hijo.on('close',ok))
-  const guardando=()=>provisionales().some(n=>fs.existsSync(path.join(carpeta,n,'video.mp4')))
+  const guardando=()=>contenido(dir).some(n=>n.endsWith('/video.mp4'))
   for(let n=0;n<1200 && !guardando();n++) await espera(50)
   assert(guardando(),'No llegó a guardar nada')
   hijo.kill('SIGKILL') // En Windows es terminar el proceso desde fuera.
   await fin
-  assert(!fs.existsSync(en('golpe-lista.mp4')),'Quedó un MP4 publicado a medias')
   await espera(3000) // El FFmpeg huérfano ve cerrada su entrada y sale.
-  await render('lista',f,breve)
-  assert.deepEqual(provisionales(),[])
+  assert.deepEqual(fs.readdirSync(dir).sort(),['.efectos-revision','toma.mp4'],'Quedó algo suelto junto al vídeo')
+  efectos('limpiar',id)
+  assert.deepEqual(fs.readdirSync(dir),['toma.mp4'])
+  // Sin encargo previo: la siguiente orden recoge, por su registro, lo que dejó la cortada.
+  const otro=spawn(process.execPath,[path.join(raiz,'efectos.mjs'),'lista',f],{stdio:'ignore'})
+  const acaba=new Promise(ok=>otro.on('close',ok))
+  for(let n=0;n<1200 && !guardando();n++) await espera(50)
+  assert(guardando(),'No llegó a guardar nada')
+  const cortado=fs.readdirSync(path.join(dir,'.efectos-revision'))
+  otro.kill('SIGKILL'); await acaba; await espera(3000)
+  const nuevo=encargo(efectos('revisar',f))
+  assert.deepEqual(fs.readdirSync(path.join(dir,'.efectos-revision')),[nuevo],'No recogió el encargo cortado '+cortado)
+  efectos('limpiar',nuevo)
+  assert.deepEqual(fs.readdirSync(dir),['toma.mp4'])
 }
 
 casos['cortar la orden mientras se guarda no deja nada']=async()=>{
