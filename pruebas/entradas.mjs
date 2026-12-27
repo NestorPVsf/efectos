@@ -304,6 +304,10 @@ casos['corregir sustituye solo la copia propia']=async()=>{
   fs.mkdirSync(dir)
   const f=path.join(dir,'toma.mp4'), ajena=path.join(dir,'toma-lista.mp4')
   ff(...imagen(96,96,10,2),...h264,f)
+  // Un «corrige» viejo puede nombrar justo la copia que se está creando: esa no se toca.
+  const nueva=await render('lista',f,{...breve,corrige:'toma-lista.mp4'})
+  assert(fs.existsSync(nueva),'Borró la copia recién hecha')
+  fs.unlinkSync(nueva)
   fs.writeFileSync(ajena,'de antes')
   const original=fs.readFileSync(f)
   const hay=()=>fs.readdirSync(dir).filter(n=>n.endsWith('.mp4')).sort()

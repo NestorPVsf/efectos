@@ -131,18 +131,18 @@ export async function preparar(browser,dir,p,W,H,total,clip,letra) {
 // vídeo y no al temporal del sistema: allí el asistente no puede leer ni borrar sin pedir permiso.
 const REVISION='.efectos-revision'
 const provisional=video=>path.join(path.dirname(path.resolve(video)),REVISION)
-const sello=f=>{ const s=fs.statSync(f); return s.size+':'+s.mtimeMs }
+const sello=f=>{ const s=fs.statSync(f); return s.size+':'+s.mtimeMs+':'+s.ino }
 
 // «corrige»: quita la copia que la nueva reemplaza. Solo una que este script apuntó y que sigue igual,
-// y nunca el vídeo de partida.
-function sustituir(anterior,clip) {
+// y nunca el vídeo de partida ni la copia recién hecha.
+function sustituir(anterior,clip,nueva) {
   try {
     const viejo=path.resolve(path.dirname(clip),anterior), dir=provisional(clip)
     const apunte=path.join(dir,path.basename(viejo)+'.copia')
-    const [a,b]=[viejo,clip].map(f=>fs.statSync(f,{bigint:true}))
-    if(path.dirname(viejo)!==path.dirname(clip)||a.ino===b.ino&&a.dev===b.dev||fs.readFileSync(apunte,'utf8')!==sello(viejo)) throw Error()
+    const [a,...intocables]=[viejo,clip,nueva].map(f=>fs.statSync(f,{bigint:true}))
+    if(path.dirname(viejo)!==path.dirname(clip)||intocables.some(b=>a.ino===b.ino&&a.dev===b.dev)||fs.readFileSync(apunte,'utf8')!==sello(viejo)) throw Error()
     fs.unlinkSync(viejo)
-    fs.unlinkSync(apunte)
+    try { fs.unlinkSync(apunte) } catch {}
     console.log('Copia anterior sustituida: '+path.basename(viejo))
   } catch { console.log('AVISO: no he borrado «'+anterior+'»: no es una copia que yo haya hecho en esta tarea, ha cambiado o está abierta.') }
 }
@@ -285,7 +285,7 @@ export async function render(nombre,entrada,params={}) {
     fs.mkdirSync(provisional(clip),{recursive:true})
     fs.writeFileSync(path.join(provisional(clip),path.basename(destino)+'.copia'),sello(destino))
   } catch {}
-  if(params.corrige) sustituir(String(params.corrige),clip)
+  if(params.corrige) sustituir(String(params.corrige),clip,destino)
   // El MP4 ya está hecho: si falla la imagen de revisión no se pierde.
   try {
     const hasta=p.entrada+p.duracion
