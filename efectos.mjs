@@ -1,9 +1,7 @@
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
-import {createHash} from 'node:crypto'
 import {fileURLToPath} from 'node:url'
-import {borrar} from './borrar.mjs'
+import {REVISION,ID,abrirTarea,crearTarea,entregar,guardar,limpiar,publicar,temporal,vaciar} from './tarea.mjs'
 import {abrirChrome,Aviso,codificar,esFoto,explicar,fotograma,fotogramas,leer,raiz,sondear,ff} from './motor.mjs'
 import {colocar,hoja,medida,mirarTandas} from './mirar.mjs'
 import {bajarWeb} from './descargas.mjs'
@@ -13,6 +11,8 @@ const siluetas={
   clones:'clone-row',codigo:'code-body',torre:'head-stack',enfoque:'rack-focus',
   tunel:'dolly-zoom',boceto:'sketch-words',soplar:'blow-away'
 }
+export {entregar,limpiar,publicar}
+
 export const alias={
   cursor:'live-cursor',reloj:'day-dial',teclado:'predict-keys',anillo:'orbit-ring',
   comentario:'comment-drop','nota-de-voz':'voice-note',contador:'post-wall',
@@ -49,34 +49,6 @@ export const TOPE=60
 // Margen de los valores de color: fuera de él sale un vídeo negro, quemado o ilegible.
 const RANGOS={brillo:[.5,2],contraste:[.5,2],saturacion:[0,3],oscuridad:[0,1],
   copias:[1,5],desenfoque:[10,60],aumento:[1.1,2.5]}
-
-// Da nombre definitivo sin pisar nada, aunque otra orden esté publicando a la vez.
-export function publicar(parcial,base) {
-  for(let n=1;;n++){
-    const destino=base+(n>1?'-'+n:'')+'.mp4'
-    try { fs.linkSync(parcial,destino); return destino }
-    catch(e) { if(e.code==='EEXIST') continue }
-    // Discos sin enlaces (USB en exFAT, carpetas de red): se reserva el nombre y se mueve encima.
-    // Copiar dejaría un MP4 a medias si algo se corta.
-    try { fs.closeSync(fs.openSync(destino,'wx')) }
-    catch(e) { if(e.code==='EEXIST') continue; throw e }
-    try { fs.renameSync(parcial,destino); return destino }
-    // Solo la reserva vacía: nunca un borrado de carpetas con el nombre del vídeo.
-    catch(e) { fs.unlinkSync(destino); throw e }
-  }
-}
-
-const vivo = pid => { try { process.kill(pid,0); return true } catch(e) { return e.code==='EPERM' } }
-// Corto, para que quepa con nombres de vídeo largos, y con el equipo resumido: en una carpeta
-// compartida el número de proceso de otro ordenador no dice nada aquí y su render no se toca.
-const PROVISIONAL='sin-terminar-'+createHash('sha256').update(os.hostname()).digest('hex').slice(0,8)+'-'
-// Si una orden anterior murió de golpe (cerrar la ventana, apagar), su carpeta provisional sobra.
-function barrer(carpeta) {
-  for(const nombre of fs.readdirSync(carpeta)){
-    const pid=nombre.startsWith(PROVISIONAL) && /^(\d+)-\w{6}$/.exec(nombre.slice(PROVISIONAL.length))?.[1]
-    if(pid && !vivo(Number(pid))) try { borrar(path.join(carpeta,nombre)) } catch {}
-  }
-}
 
 export async function preparar(browser,dir,p,W,H,total,clip,letra) {
   const page=await browser.newPage()
@@ -127,47 +99,50 @@ export async function preparar(browser,dir,p,W,H,total,clip,letra) {
   return page
 }
 
-// Lo provisional de una tarea (ajustes, imágenes de revisión y apuntes de las copias hechas) va junto al
-// vídeo y no al temporal del sistema: allí el asistente no puede leer ni borrar sin pedir permiso.
-const REVISION='.efectos-revision'
-const provisional=video=>path.join(path.dirname(path.resolve(video)),REVISION)
-const sello=f=>{ const s=fs.statSync(f); return s.size+':'+s.mtimeMs+':'+s.ino }
-
-// «corrige»: quita la copia que la nueva reemplaza. Solo una que este script apuntó y que sigue igual,
-// y nunca el vídeo de partida ni la copia recién hecha.
-function sustituir(anterior,clip,nueva) {
+// Imagen de revisión de «video», guardada en la carpeta del encargo.
+function hojaDe(tarea,video,desde,hasta,elegidos) {
+  const tmp=temporal(tarea)
   try {
-    const viejo=path.resolve(path.dirname(clip),anterior), dir=provisional(clip)
-    const apunte=path.join(dir,path.basename(viejo)+'.copia')
-    const [a,...intocables]=[viejo,clip,nueva].map(f=>fs.statSync(f,{bigint:true}))
-    if(path.dirname(viejo)!==path.dirname(clip)||intocables.some(b=>a.ino===b.ino&&a.dev===b.dev)||fs.readFileSync(apunte,'utf8')!==sello(viejo)) throw Error()
-    fs.unlinkSync(viejo)
-    try { fs.unlinkSync(apunte) } catch {}
-    console.log('Copia anterior sustituida: '+path.basename(viejo))
-  } catch { console.log('AVISO: no he borrado «'+anterior+'»: no es una copia que yo haya hecho en esta tarea, ha cambiado o está abierta.') }
+    const parcial=path.join(tmp,'hoja.jpg')
+    const tiempos=hoja(video,parcial,desde,hasta,elegidos)
+    const imagen=publicar(parcial,path.join(tarea.dir,'revision'),'.jpg')
+    tarea.revisiones.push(path.basename(imagen))
+    guardar(tarea)
+    console.log('Revisión (segundos '+tiempos.join(', ')+'): '+imagen)
+  } finally { vaciar(tmp) }
 }
 
-function limpiar(video) {
-  if(!video) throw new Aviso('Falta el vídeo: escribe node efectos.mjs limpiar "ruta del vídeo".')
-  const dir=provisional(video)
-  if(fs.existsSync(dir)) borrar(dir)
+// El encargo que se nombra tiene que ser el de este vídeo (o el vídeo, una de sus copias).
+function delEncargo(id,clip) {
+  const tarea=abrirTarea(id)
+  if(!tarea.existe || path.relative(tarea.video,clip)!=='' && path.relative(tarea.dir,path.dirname(clip))!=='')
+    throw new Aviso('Ese encargo no es de este vídeo: usa el que imprimió «revisar» para él, o ninguno.')
+  return tarea
 }
 
-function revisar(video,desde,hasta,elegidos) {
+function revisar(video,id) {
   if(!video) throw new Aviso('Falta el vídeo: escribe node efectos.mjs revisar "ruta del vídeo".')
-  const imagen=path.join(provisional(video),'revision-'+process.pid+'-'+Date.now()+'.jpg')
-  fs.mkdirSync(path.dirname(imagen),{recursive:true})
-  const tiempos=hoja(path.resolve(video),imagen,desde,hasta,elegidos)
-  console.log('Revisión (segundos '+tiempos.join(', ')+'): '+imagen)
+  const clip=path.resolve(video)
+  sondear(clip)
+  const tarea=id?delEncargo(id,clip):crearTarea(clip)
+  console.log('Encargo: '+tarea.id)
+  console.log('Ajustes, si hacen falta: '+path.join(tarea.dir,'ajustes.json'))
+  hojaDe(tarea,clip)
 }
 
+// Monta la copia y la entrega de una vez.
 export async function render(nombre,entrada,params={}) {
+  return entregar((await montar(nombre,entrada,params)).id)
+}
+
+// La copia queda en la carpeta del encargo hasta que se entrega.
+export async function montar(nombre,entrada,params={},id) {
   const key=Object.keys(alias).find(k=>nombre===k || alias[k]===nombre)
   if(!key) throw new Aviso('Elige uno de estos efectos: '+Object.keys(alias).join(', ')+'.')
   if(!entrada) throw new Aviso('Falta el vídeo: escribe node efectos.mjs '+key+' "ruta del vídeo".')
   if(params.motor && !['auto','cpu','dml'].includes(params.motor)) throw new Aviso('En «motor» escribe auto, cpu o dml.')
   const dir='efectos/'+(key==='seguir'?key:alias[key])
-  const clip=path.resolve(entrada), {name,dir:carpeta}=path.parse(clip)
+  const clip=path.resolve(entrada)
   const info=sondear(clip)
   const {tasa,fps,duracion:total,ancho:W,alto:H}=info
   const plantilla=JSON.parse(leer(dir+'/params.json'))
@@ -214,20 +189,17 @@ export async function render(nombre,entrada,params={}) {
   p.marca=marca?vestir(marca,params.color):undefined
   if(key==='nota-de-voz')p.onda=onda(clip,info.audios,p)
   if(marca) console.log('Con tu marca: '+describir(marca)+'.')
-  // Se escribe en una carpeta provisional y solo se publica al acabar: nunca queda un MP4 a medias.
-  const base=path.join(carpeta,name+'-'+key)
-  let temporal
-  try {
-    barrer(carpeta)
-    temporal=fs.mkdtempSync(path.join(carpeta,PROVISIONAL+process.pid+'-'))
-  } catch(e) { throw new Aviso('No puedo escribir en la carpeta del vídeo: copia el vídeo a Descargas y repite.',e.stack) }
-  const parcial=path.join(temporal,'video.mp4')
-  const recoger=()=>{ try { borrar(temporal) } catch {} }
+  // Se escribe en la carpeta del encargo y solo se entrega cuando se pide: nunca queda un MP4 a medias.
+  const tarea=id?delEncargo(id,clip):crearTarea(clip)
+  let tmp
+  try { tmp=temporal(tarea) } catch(e) { if(!id) limpiar(tarea.id); throw e }
+  const parcial=path.join(tmp,'video.mp4')
+  const recoger=()=>{ try { vaciar(tmp) } catch {} }
   process.once('exit',recoger)
   if(recorta && params.duracion===undefined && plantilla.duracion===undefined && quedan>TOPE)
     console.log('El vídeo es largo: aplico el efecto '+TOPE+' s desde el segundo '+(+p.entrada.toFixed(2))+' y el resto queda igual. Para otro tramo, indica inicio y duración.')
   const inicio=Date.now()
-  let browser,red,destino,tandas
+  let browser,red,destino,tandas,hecho
   try {
     browser=await abrirChrome()
     const page=await preparar(browser,dir,p,W,H,total,clip,marca?.letra?.datos)
@@ -269,30 +241,31 @@ export async function render(nombre,entrada,params={}) {
       if(i<info.cuadros-Math.max(3,info.cuadros*.02))
         throw new Aviso('El vídeo está incompleto o dañado: vuelve a copiarlo desde el móvil o expórtalo de nuevo.')
     }
-    await codificar(parcial,tasa,imagenes(),clip,temporal)
+    await codificar(parcial,tasa,imagenes(),clip,tmp)
     if(tandas!==undefined||key==='cifras') await medida(page)
     for(const aviso of await page.evaluate(()=>[...avisos])) console.log('AVISO: '+aviso)
     if(recorta && !await page.evaluate(()=>seVe)) console.log('AVISO: no veo a ninguna persona en el tramo del efecto, así que puede que no se note o salga raro. Prueba otro momento o un vídeo en el que se te vea bien.')
-    destino=publicar(parcial,base)
+    destino=publicar(parcial,path.join(tarea.dir,'copia'))
+    tarea.copias.push({archivo:path.basename(destino),efecto:key})
+    guardar(tarea)
+    hecho=true
   } finally {
     process.off('exit',recoger)
     recoger()
     await red?.cerrar()
     await browser?.close()
+    // Si falla y el encargo nació aquí, no queda nada de él.
+    if(!hecho && !id) limpiar(tarea.id)
   }
-  console.log(destino+' ('+((Date.now()-inicio)/1000).toFixed(1)+' s)')
-  try {
-    fs.mkdirSync(provisional(clip),{recursive:true})
-    fs.writeFileSync(path.join(provisional(clip),path.basename(destino)+'.copia'),sello(destino))
-  } catch {}
-  if(params.corrige) sustituir(String(params.corrige),clip,destino)
+  console.log('Copia sin entregar: '+destino+' ('+((Date.now()-inicio)/1000).toFixed(1)+' s)')
   // El MP4 ya está hecho: si falla la imagen de revisión no se pierde.
   try {
     const hasta=p.entrada+p.duracion
-    revisar(destino,p.entrada,hasta,tandas&&mirarTandas(p.entrada,hasta,tandas))
+    hojaDe(tarea,destino,p.entrada,hasta,tandas&&mirarTandas(p.entrada,hasta,tandas))
     console.log('Abre esa imagen y mírala antes de entregar.')
-  } catch(e) { console.log('AVISO: no pude crear la imagen de revisión. Ejecuta node efectos.mjs revisar con el MP4.') }
-  return destino
+  } catch(e) { console.log('AVISO: no pude crear la imagen de revisión. Ejecuta node efectos.mjs revisar con la copia y el encargo.') }
+  console.log('Encargo: '+tarea.id+'. Cuando esté bien: node efectos.mjs entregar '+tarea.id)
+  return {id:tarea.id,copia:destino}
 }
 
 function ajustes(archivo) {
@@ -303,13 +276,19 @@ function ajustes(archivo) {
 // Si la skill está instalada con un enlace, la ruta de la orden no es la del archivo: sin esto no haría nada.
 const real=ruta=>{ try { return fs.realpathSync(ruta) } catch { return ruta } }
 if(process.argv[1]&&real(process.argv[1])===real(fileURLToPath(import.meta.url))){
-  const [nombre,clip,json]=process.argv.slice(2)
+  const [nombre,clip,extra]=process.argv.slice(2)
   try {
-    if(nombre==='revisar') revisar(clip)
+    if(nombre==='revisar') revisar(clip,extra)
+    else if(nombre==='entregar') entregar(clip,extra)
     else if(nombre==='limpiar') limpiar(clip)
     else if(nombre==='web') await bajarWeb(ajustes(clip??''))
     else if(nombre==='marca') await ordenar(clip,ajustes)
-    else await render(nombre,clip,json?ajustes(json):{})
+    // Tercer dato: el encargo o sus ajustes, que ya dicen de qué encargo son.
+    else if(!extra || ID.test(extra)) await montar(nombre,clip,{},extra)
+    else {
+      const [arriba,id]=path.resolve(extra).split(path.sep).slice(-3)
+      await montar(nombre,clip,ajustes(extra),arriba===REVISION&&ID.test(id)?id:undefined)
+    }
   }
   catch(e) { console.error(explicar(e)); process.exitCode=1 }
 }

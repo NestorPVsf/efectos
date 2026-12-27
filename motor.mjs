@@ -3,7 +3,6 @@ import path from 'node:path'
 import {execFileSync, spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {createRequire} from 'node:module'
-import {borrar} from './borrar.mjs'
 
 export const raiz = import.meta.dirname
 export const leer = file => fs.readFileSync(path.resolve(raiz,file),'utf8').replace(/^\uFEFF/,'')
@@ -244,7 +243,7 @@ function sonido(clip,audios) {
     ...a.codec_name==='aac' ? ['-c:a','copy'] : ['-c:a','aac','-b:a','192k',...a.channels>2?['-ac','2']:[]]]
 }
 
-// temporal: carpeta que se borra entera si la orden se corta a medias.
+// temporal: carpeta del MP4 provisional. Si la orden se corta, se quita el MP4 y la carpeta si queda vacía.
 export async function codificar(destino, tasa, imagenes, clip, temporal=destino) {
   const info = clip ? analizar(clip) : null
   const color = info && (info.hdr || info.video.color_space==='bt709')
@@ -259,7 +258,8 @@ export async function codificar(destino, tasa, imagenes, clip, temporal=destino)
   const salir = () => process.exit(130)
   const limpiar = () => {
     salida.kill('SIGKILL')
-    try { borrar(temporal) } catch {}
+    try { fs.unlinkSync(destino) } catch {}
+    try { if(temporal!==destino) fs.rmdirSync(temporal) } catch {}
   }
   process.once('exit',limpiar).once('SIGINT',salir).once('SIGTERM',salir)
   let fallo

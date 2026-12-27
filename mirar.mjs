@@ -1,6 +1,5 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import {borrar} from './borrar.mjs'
 import {Aviso,ff,fotograma,raiz,sondear} from './motor.mjs'
 
 export const instantes=(desde,hasta,n)=>Array.from({length:n},(_,i)=>desde+(hasta-desde)*(i+.5)/n)
@@ -76,14 +75,19 @@ export function hoja(clip,destino,desde=0,hasta,elegidos) {
   // Nada más allá del último fotograma: la hoja diría un segundo que no es el que enseña.
   const ultimo=Math.max(0,info.duracion-1.5/info.fps)
   const tiempos=(elegidos??instantes(desde,hasta??info.duracion,6)).map(t=>Math.min(t,ultimo))
-  const apaisado=info.ancho>info.alto, carpeta=fs.mkdtempSync(path.join(path.dirname(destino),'hoja-'))
+  // Los cuadros van junto al destino, con nombres nuevos: nunca se escribe sobre uno que ya estaba.
+  const apaisado=info.ancho>info.alto, carpeta=path.dirname(destino), cuadros=[]
   try {
-    tiempos.forEach((t,i)=>fs.writeFileSync(path.join(carpeta,i+'.jpg'),fotograma(clip,t,apaisado?640:360,info)))
+    tiempos.forEach((t,i)=>{
+      const cuadro=path.join(carpeta,'cuadro-'+i+'.jpg')
+      fs.writeFileSync(cuadro,fotograma(clip,t,apaisado?640:360,info),{flag:'wx'})
+      cuadros.push(cuadro)
+    })
     // Un «%» en la ruta se toma como parte del patrón: se escribe doble.
     const columnas=apaisado?2:3
-    ff('-i',path.join(carpeta.replaceAll('%','%%'),'%d.jpg'),
+    ff('-i',path.join(carpeta.replaceAll('%','%%'),'cuadro-%d.jpg'),
       '-vf','tile='+columnas+'x'+Math.ceil(tiempos.length/columnas)+':padding=8:color=white',
       '-frames:v','1','-update','1','-q:v','3',destino)
-  } finally { borrar(carpeta) }
+  } finally { for(const cuadro of cuadros) fs.unlinkSync(cuadro) }
   return tiempos.map(t=>+t.toFixed(2))
 }
